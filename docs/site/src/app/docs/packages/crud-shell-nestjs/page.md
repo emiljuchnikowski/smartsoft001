@@ -99,7 +99,7 @@ Declared as `@Controller('')`, so its routes sit directly under whatever prefix 
 | `PATCH /:id`              | `AuthJwtGuard`            | Partial update. No body in the response.                                                                                                                                 |
 | `DELETE /:id`             | `AuthJwtGuard`            | Removes the record. No body in the response.                                                                                                                             |
 | `POST /attachments`       | `AuthJwtGuard`            | Asks the attachment policy for `create`, then reads one bounded file. Answers `{ id, fileName, contentType, length }` and a `Location` header once storage has finished. |
-| `GET /attachments/:id`    | `AuthOrAnonymousJwtGuard` | Asks the policy for `read`, then downloads the file. With a `Range` header it answers `206` with `Content-Range`, otherwise `200`, in both cases as an attachment.       |
+| `GET /attachments/:id`    | `AuthOrAnonymousJwtGuard` | Asks the policy for `read`, then downloads the file as an attachment: `206` for one byte range, `416` for a range outside the file, otherwise `200`.                     |
 | `DELETE /attachments/:id` | `AuthJwtGuard`            | Asks the policy for `delete`, then removes the file.                                                                                                                     |
 
 The three attachment routes are denied unless the application configures an attachment policy, described next.

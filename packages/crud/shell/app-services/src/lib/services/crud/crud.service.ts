@@ -2,7 +2,6 @@ import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import CombinedStream from 'combined-stream';
 import { Guid } from 'guid-typescript';
-import { Memoize } from 'lodash-decorators';
 import { Observable } from 'rxjs';
 
 import { ICreateManyOptions } from '@smartsoft001/crud-domain';
@@ -46,6 +45,10 @@ const DEFAULT_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
 export class CrudService<T extends IEntity<string>> {
   private _logger = new Logger(CrudService.name, { timestamp: true });
   private _passwordHasher?: IPasswordHasher;
+  private _attachmentInfo = new Map<
+    string,
+    Promise<{ fileName: string; contentType: string; length: number } | null>
+  >();
 
   constructor(
     protected readonly permissionService: PermissionService,
@@ -230,9 +233,10 @@ export class CrudService<T extends IEntity<string>> {
 
     if (options?.start) {
       oldId = data.id;
+      // The range stops before `end`, so this reads the first `start` bytes.
       const stream = await this.attachmentRepository.getStream(data.id, {
         start: 0,
-        end: options.start - 1,
+        end: options.start,
       });
 
       const combinedStream = CombinedStream.create();
@@ -247,16 +251,28 @@ export class CrudService<T extends IEntity<string>> {
 
     await this.attachmentRepository.upload(data, options);
 
-    if (oldId) await this.attachmentRepository.delete(oldId);
+    if (oldId) await this.deleteAttachment(oldId);
 
     return data.id;
   }
 
-  @Memoize()
   getAttachmentInfo(
     id: string,
   ): Promise<{ fileName: string; contentType: string; length: number } | null> {
-    return this.attachmentRepository.getInfo(id);
+    const cached = this._attachmentInfo.get(id);
+    if (cached) return cached;
+
+    const info = this.attachmentRepository.getInfo(id);
+    this._attachmentInfo.set(id, info);
+    // A miss or a failure is not kept: the file may be stored later.
+    info.then(
+      (found) => {
+        if (!found) this._attachmentInfo.delete(id);
+      },
+      () => this._attachmentInfo.delete(id),
+    );
+
+    return info;
   }
 
   getAttachmentStream(
@@ -267,6 +283,8 @@ export class CrudService<T extends IEntity<string>> {
   }
 
   async deleteAttachment(id: string): Promise<void> {
+    this._attachmentInfo.delete(id);
+
     return this.attachmentRepository.delete(id);
   }
 

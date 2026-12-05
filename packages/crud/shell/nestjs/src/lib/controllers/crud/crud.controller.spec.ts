@@ -1,10 +1,12 @@
 import 'reflect-metadata';
 
-import { NotFoundException } from '@nestjs/common';
-import { Request } from 'express';
+import { HttpException, Logger, NotFoundException } from '@nestjs/common';
+import { Request, Response } from 'express';
 import * as XLSX from 'xlsx';
 
 import { CrudService } from '@smartsoft001/crud-shell-app-services';
+
+import { Readable, Writable } from 'stream';
 
 import { CrudController } from './crud.controller';
 import * as q2mModule from './query-to-mongo';
@@ -19,6 +21,30 @@ jest.mock('json2csv', () => ({
 // 'file' event carries `(name, stream, info)`; the mock mirrors that shape.
 const busboyInstance = { on: jest.fn() };
 jest.mock('busboy', () => jest.fn(() => busboyInstance));
+
+const ATTACHMENT = Buffer.from('0123456789abcdefghij');
+
+// Collects what the controller sends, like the response of the HTTP server.
+class ResponseDouble extends Writable {
+  statusCode = 200;
+  headers: Record<string, unknown> = {};
+  body = Buffer.alloc(0);
+
+  status(code: number) {
+    this.statusCode = code;
+    return this;
+  }
+
+  set(headers: Record<string, unknown>) {
+    Object.assign(this.headers, headers);
+    return this;
+  }
+
+  override _write(chunk: Buffer, _encoding: BufferEncoding, done: () => void) {
+    this.body = Buffer.concat([this.body, chunk]);
+    done();
+  }
+}
 
 describe('crud-nestjs: CrudController', () => {
   let service: jest.Mocked<CrudService<any>>;
@@ -121,6 +147,122 @@ describe('crud-nestjs: CrudController', () => {
         controller.downloadAttachment('missing', request, response),
       ).rejects.toThrow(NotFoundException);
       expect(service.getAttachmentStream).not.toHaveBeenCalled();
+    });
+
+    describe('of a stored file of 20 bytes', () => {
+      let response: ResponseDouble;
+
+      function request(range?: string): Request {
+        return { headers: range ? { range } : {} } as Request;
+      }
+
+      async function download(range?: string): Promise<ResponseDouble> {
+        const closed = new Promise((resolve) => response.on('close', resolve));
+        await controller.downloadAttachment(
+          'file-1',
+          request(range),
+          response as unknown as Response,
+        );
+        await closed;
+
+        return response;
+      }
+
+      beforeEach(() => {
+        response = new ResponseDouble();
+        service.getAttachmentInfo.mockResolvedValue({
+          fileName: 'notes.txt',
+          contentType: 'text/plain',
+          length: ATTACHMENT.length,
+        });
+        // Follows the storage contract: a range stops before `end`, and the
+        // MongoDB implementation refuses a range that has no `end`.
+        service.getAttachmentStream.mockImplementation(async (_id, options) => {
+          if (options && typeof options.end !== 'number') {
+            throw new Error('End option must be defined');
+          }
+
+          return Readable.from([
+            options
+              ? ATTACHMENT.subarray(options.start, options.end)
+              : ATTACHMENT,
+          ]);
+        });
+      });
+
+      it.each([
+        ['bytes=2-5', '2345', 'bytes 2-5/20'],
+        ['bytes=0-0', '0', 'bytes 0-0/20'],
+        ['bytes=15-', 'fghij', 'bytes 15-19/20'],
+        ['bytes=-5', 'fghij', 'bytes 15-19/20'],
+        ['bytes=10-99', 'abcdefghij', 'bytes 10-19/20'],
+        ['bytes=-50', '0123456789abcdefghij', 'bytes 0-19/20'],
+      ])(
+        'should answer %s with exactly those bytes',
+        async (range, body, contentRange) => {
+          await download(range);
+
+          expect(response.body.toString()).toBe(body);
+          expect(response.statusCode).toBe(206);
+          expect(response.headers['Content-Range']).toBe(contentRange);
+          expect(response.headers['Content-Length']).toBe(body.length);
+        },
+      );
+
+      it.each(['bytes=20-', 'bytes=99-120', 'bytes=-0'])(
+        'should refuse %s, which lies outside the file',
+        async (range) => {
+          const error = await controller
+            .downloadAttachment(
+              'file-1',
+              request(range),
+              response as unknown as Response,
+            )
+            .catch((thrown: unknown) => thrown);
+
+          expect(error).toBeInstanceOf(HttpException);
+          expect((error as HttpException).getStatus()).toBe(416);
+          expect(response.headers['Content-Range']).toBe('bytes */20');
+          expect(service.getAttachmentStream).not.toHaveBeenCalled();
+        },
+      );
+
+      it.each([
+        undefined,
+        'items=0-5',
+        'bytes=abc',
+        'bytes=5-2',
+        'bytes=0-1,5-6',
+      ])(
+        'should send the whole file for the range header %s',
+        async (range) => {
+          await download(range);
+
+          expect(response.body.toString()).toBe('0123456789abcdefghij');
+          expect(response.statusCode).toBe(200);
+          expect(response.headers['Accept-Ranges']).toBe('bytes');
+          expect(response.headers['Content-Length']).toBe(20);
+          expect(response.headers['Content-Range']).toBeUndefined();
+        },
+      );
+
+      it('should close the response when the stream fails', async () => {
+        jest.spyOn(Logger, 'error').mockImplementation(() => undefined);
+        const failure = new Error('file not found');
+        service.getAttachmentStream.mockResolvedValue(
+          new Readable({
+            read() {
+              this.destroy(failure);
+            },
+          }),
+        );
+
+        await download();
+
+        expect(response.destroyed).toBe(true);
+        expect(response.body).toHaveLength(0);
+        expect(Logger.error).toHaveBeenCalledWith(failure, 'CrudController');
+      });
     });
   });
 
