@@ -1,3 +1,18 @@
+## 2.212.0 (2026-12-05)
+
+### 🩹 Fixes
+
+- **crud:** serve attachment byte ranges exactly and keep their info fresh ([c8a65598](https://github.com/emiljuchnikowski/smartsoft001/commit/c8a65598))
+- **crud:** answer a failed download and forget stale attachment info ([0a11c30f](https://github.com/emiljuchnikowski/smartsoft001/commit/0a11c30f))
+- **shared:** let MongoItemRepository calls join a unit of work ([0566d68d](https://github.com/emiljuchnikowski/smartsoft001/commit/0566d68d))
+- **shared:** close the connections of MongoAttachmentRepository ([255bc502](https://github.com/emiljuchnikowski/smartsoft001/commit/255bc502))
+- **shared:** keep a stored file safe when an upload fails ([153a1aa6](https://github.com/emiljuchnikowski/smartsoft001/commit/153a1aa6))
+- **shared:** close the connection a repository call opened itself ([466132b3](https://github.com/emiljuchnikowski/smartsoft001/commit/466132b3))
+
+### ❤️ Thank You
+
+- Emil Juchnikowski
+
 ## 2.211.0 (2026-11-19)
 
 This was a version bump only, there were no code changes.
