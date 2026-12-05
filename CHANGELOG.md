@@ -1,3 +1,7 @@
+## 2.213.0 (2026-12-05)
+
+This was a version bump only, there were no code changes.
+
 ## 2.212.0 (2026-12-05)
 
 ### 🩹 Fixes
