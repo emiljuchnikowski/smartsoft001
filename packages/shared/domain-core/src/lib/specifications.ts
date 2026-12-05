@@ -1,40 +1,34 @@
 import { ISpecification } from './interfaces';
 
 /**
- * BasicSpecification is a class that implements the `ISpecification` interface and serves as a base
- * class for defining basic query criteria. It holds a single set of criteria that can be used to
- * filter entities in a repository or database.
- *
- * This class can be extended to create more complex specifications by combining or modifying the
- * base criteria.
- *
- * @class BasicSpecification
- * @implements {ISpecification}
+ * A specification that holds the criteria it was created with. Use it as it
+ * is for a one-off condition, or extend it to give a condition a name.
  */
 export class BasicSpecification implements ISpecification {
   /**
-   * Creates an instance of BasicSpecification.
+   * Keeps `criteria` as given: the same object, not a copy.
    *
-   * @param {any} criteria - The criteria used to filter entities.
+   * @param criteria - The condition, as a query object in the notation of
+   * MongoDB filters, for example `{ status: 'finished' }`.
    */
   constructor(public readonly criteria: any) {}
 }
 
 /**
- * MergeSpecification is a class that extends `BasicSpecification` and allows for the merging of multiple
- * specifications into a single specification. The resulting specification combines the criteria of all provided
- * specifications using a shallow merge.
- *
- * This class is useful when you need to apply multiple specifications to a query in a way that combines their criteria.
- *
- * @class MergeSpecification
- * @extends {BasicSpecification}
+ * Joins specifications by copying their criteria into one flat object, which
+ * `SpecificationService` from `@smartsoft001/utils` can still check when the
+ * criteria use no operators. An entity has to meet all of them, except where
+ * two specifications use the same top-level key: then only the later
+ * condition counts. That includes operator keys, so merging two
+ * `OrSpecification`s keeps only the second; `AndSpecification` keeps both.
  */
 export class MergeSpecification extends BasicSpecification {
   /**
-   * Creates an instance of MergeSpecification.
+   * Copies the top-level keys of the criteria into a new object, one
+   * specification after another.
    *
-   * @param {...ISpecification[]} specs - An array of specifications to be merged.
+   * @param specs - The specifications to merge, in the order in which their
+   * criteria are applied.
    */
   constructor(...specs: Array<ISpecification>) {
     let criteria = {};
@@ -51,21 +45,16 @@ export class MergeSpecification extends BasicSpecification {
 }
 
 /**
- * OrSpecification is a class that extends `BasicSpecification` and allows for the combination of
- * multiple specifications using a logical OR operation. The resulting specification matches entities that satisfy
- * at least one of the provided specifications.
- *
- * This class is useful when you need to apply multiple specifications to a query in a way that matches entities
- * that meet any of the specified criteria.
- *
- * @class OrSpecification
- * @extends {BasicSpecification}
+ * Matches the entities that meet at least one of the given specifications:
+ * their criteria are put under the `$or` operator. Only a repository can
+ * evaluate the result, because `SpecificationService` from
+ * `@smartsoft001/utils` does not read operators.
  */
 export class OrSpecification extends BasicSpecification {
   /**
-   * Creates an instance of OrSpecification.
+   * Lists the criteria of the given specifications, unchanged, under `$or`.
    *
-   * @param {...ISpecification[]} spec - An array of specifications to be combined using a logical OR.
+   * @param spec - The alternatives.
    */
   constructor(...spec: Array<ISpecification>) {
     super({
@@ -75,21 +64,16 @@ export class OrSpecification extends BasicSpecification {
 }
 
 /**
- * AndSpecification is a class that extends `BasicSpecification` and allows for the combination of
- * multiple specifications using a logical AND operation. The resulting specification matches entities that satisfy
- * all the provided specifications.
- *
- * This class is useful when you need to apply multiple specifications to a query in a way that matches entities
- * that meet all the specified criteria.
- *
- * @class AndSpecification
- * @extends {BasicSpecification}
+ * Matches the entities that meet every given specification: their criteria
+ * are put under the `$and` operator, so two conditions on the same key both
+ * stay in force. Only a repository can evaluate the result, because
+ * `SpecificationService` from `@smartsoft001/utils` does not read operators.
  */
 export class AndSpecification extends BasicSpecification {
   /**
-   * Creates an instance of AndSpecification.
+   * Lists the criteria of the given specifications, unchanged, under `$and`.
    *
-   * @param {...ISpecification[]} spec - An array of specifications to be combined using a logical AND.
+   * @param spec - The specifications that all have to hold.
    */
   constructor(...spec: Array<ISpecification>) {
     super({

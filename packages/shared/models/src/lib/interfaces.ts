@@ -35,7 +35,18 @@ export enum FieldTypeDef {
 }
 export const FieldType: typeof FieldTypeDef = FieldTypeDef;
 
+/**
+ * A condition on objects, written as data so that it can be named, passed
+ * around and combined.
+ */
 export interface ISpecification {
+  /**
+   * The condition itself: field names with the values they must have. A
+   * repository that reads it may also accept the query operators of its
+   * storage, such as `$or`. `SpecificationService` from `@smartsoft001/utils`,
+   * which checks an object against a specification in memory, compares for
+   * equality only and treats criteria with an operator as not met.
+   */
   readonly criteria: any;
 }
 
@@ -148,7 +159,6 @@ export interface IFieldUniqueMetadata {
 }
 
 export interface IFieldCustomMetadata
-  extends IFieldModifyMetadata,
-    IFieldListMetadata {
+  extends IFieldModifyMetadata, IFieldListMetadata {
   mode: string;
 }
