@@ -370,7 +370,11 @@ describe('shared-mongo: MongoItemRepository update function', () => {
 
     await repository.update(mockItem, mockUser, mockRepoOptions);
 
-    expect(mockGetInfo).toHaveBeenCalledWith(mockItem.id, mockCollection);
+    expect(mockGetInfo).toHaveBeenCalledWith(
+      mockItem.id,
+      mockCollection,
+      (mockRepoOptions.transaction as IMongoTransaction).session,
+    );
     expect(mockCollection.replaceOne).toHaveBeenCalledWith(
       { _id: mockItem.id },
       {
@@ -403,7 +407,11 @@ describe('shared-mongo: MongoItemRepository update function', () => {
       repository.update(mockItem, mockUser, mockRepoOptions),
     ).rejects.toThrow(mockError);
 
-    expect(mockGetInfo).toHaveBeenCalledWith(mockItem.id, mockCollection);
+    expect(mockGetInfo).toHaveBeenCalledWith(
+      mockItem.id,
+      mockCollection,
+      (mockRepoOptions.transaction as IMongoTransaction).session,
+    );
     expect(mockCollection.replaceOne).toHaveBeenCalledWith(
       { _id: mockItem.id },
       {
@@ -430,7 +438,11 @@ describe('shared-mongo: MongoItemRepository update function', () => {
 
     await repository.update(mockItem, mockUser);
 
-    expect(mockGetInfo).toHaveBeenCalledWith(mockItem.id, mockCollection);
+    expect(mockGetInfo).toHaveBeenCalledWith(
+      mockItem.id,
+      mockCollection,
+      undefined,
+    );
     expect(mockCollection.replaceOne).toHaveBeenCalledWith(
       { _id: mockItem.id },
       {
@@ -460,7 +472,11 @@ describe('shared-mongo: MongoItemRepository update function', () => {
       mockError,
     );
 
-    expect(mockGetInfo).toHaveBeenCalledWith(mockItem.id, mockCollection);
+    expect(mockGetInfo).toHaveBeenCalledWith(
+      mockItem.id,
+      mockCollection,
+      undefined,
+    );
     expect(mockCollection.replaceOne).not.toHaveBeenCalled();
     expect(mockLogChange).toHaveBeenCalledWith(
       'update',
@@ -526,7 +542,11 @@ describe('shared-mongo: MongoItemRepository updatePartial function', () => {
 
     await repository.updatePartial(mockItem, mockUser, mockRepoOptions);
 
-    expect(mockGetInfo).toHaveBeenCalledWith(mockItem.id, mockCollection);
+    expect(mockGetInfo).toHaveBeenCalledWith(
+      mockItem.id,
+      mockCollection,
+      (mockRepoOptions.transaction as IMongoTransaction).session,
+    );
     expect(mockCollection.updateOne).toHaveBeenCalledWith(
       { _id: mockItem.id },
       {
@@ -561,7 +581,11 @@ describe('shared-mongo: MongoItemRepository updatePartial function', () => {
       repository.updatePartial(mockItem, mockUser, mockRepoOptions),
     ).rejects.toThrow(mockError);
 
-    expect(mockGetInfo).toHaveBeenCalledWith(mockItem.id, mockCollection);
+    expect(mockGetInfo).toHaveBeenCalledWith(
+      mockItem.id,
+      mockCollection,
+      (mockRepoOptions.transaction as IMongoTransaction).session,
+    );
     expect(mockCollection.updateOne).toHaveBeenCalledWith(
       { _id: mockItem.id },
       {
@@ -590,7 +614,11 @@ describe('shared-mongo: MongoItemRepository updatePartial function', () => {
 
     await repository.updatePartial(mockItem, mockUser);
 
-    expect(mockGetInfo).toHaveBeenCalledWith(mockItem.id, mockCollection);
+    expect(mockGetInfo).toHaveBeenCalledWith(
+      mockItem.id,
+      mockCollection,
+      undefined,
+    );
     expect(mockCollection.updateOne).toHaveBeenCalledWith(
       { _id: mockItem.id },
       {
@@ -622,7 +650,11 @@ describe('shared-mongo: MongoItemRepository updatePartial function', () => {
       mockError,
     );
 
-    expect(mockGetInfo).toHaveBeenCalledWith(mockItem.id, mockCollection);
+    expect(mockGetInfo).toHaveBeenCalledWith(
+      mockItem.id,
+      mockCollection,
+      undefined,
+    );
     expect(mockCollection.updateOne).not.toHaveBeenCalled();
     expect(mockLogChange).toHaveBeenCalledWith(
       'updatePartial',

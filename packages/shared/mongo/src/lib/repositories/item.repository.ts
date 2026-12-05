@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   ChangeStream,
+  ClientSession,
   Collection,
   Condition,
   Db,
@@ -49,7 +50,7 @@ export class MongoItemRepository<
         this.logChange('create', item, repoOptions, user, errInsert).then();
         throw errInsert;
       }
-    });
+    }, repoOptions);
   }
 
   async clear(
@@ -67,7 +68,7 @@ export class MongoItemRepository<
         this.logChange('clear', null, repoOptions, user, errClear).then();
         throw errClear;
       }
-    });
+    }, repoOptions);
   }
 
   async createMany(
@@ -86,7 +87,7 @@ export class MongoItemRepository<
         this.logChange('createMany', null, repoOptions, user, errInsert).then();
         throw errInsert;
       }
-    });
+    }, repoOptions);
   }
 
   async update(
@@ -96,7 +97,11 @@ export class MongoItemRepository<
   ): Promise<void> {
     await this.collectionContext(async (collection) => {
       try {
-        const info = await this.getInfo(item.id, collection);
+        const info = await this.getInfo(
+          item.id,
+          collection,
+          (repoOptions?.transaction as IMongoTransaction)?.session,
+        );
 
         await collection.replaceOne(
           { _id: item.id as any },
@@ -108,7 +113,7 @@ export class MongoItemRepository<
         this.logChange('update', item, repoOptions, user, errInsert).then();
         throw errInsert;
       }
-    });
+    }, repoOptions);
   }
 
   async updatePartial(
@@ -118,7 +123,11 @@ export class MongoItemRepository<
   ): Promise<void> {
     await this.collectionContext(async (collection) => {
       try {
-        const info = await this.getInfo(item.id, collection);
+        const info = await this.getInfo(
+          item.id,
+          collection,
+          (repoOptions?.transaction as IMongoTransaction)?.session,
+        );
 
         await collection.updateOne(
           { _id: item.id as unknown as Condition<ObjectId> },
@@ -138,7 +147,7 @@ export class MongoItemRepository<
         ).then();
         throw errUpdate;
       }
-    });
+    }, repoOptions);
   }
 
   async updatePartialManyByCriteria(
@@ -187,7 +196,7 @@ export class MongoItemRepository<
         ).then();
         throw errUpdate;
       }
-    });
+    }, repoOptions);
   }
 
   /**
@@ -244,7 +253,7 @@ export class MongoItemRepository<
         ).then();
         throw errUpdate;
       }
-    });
+    }, repoOptions);
   }
 
   updatePartialManyBySpecification(
@@ -293,7 +302,7 @@ export class MongoItemRepository<
         ).then();
         throw errDelete;
       }
-    });
+    }, repoOptions);
   }
 
   async getById(
@@ -309,7 +318,7 @@ export class MongoItemRepository<
       );
 
       return this.getModelToResult(item);
-    });
+    }, repoOptions);
   }
 
   async getByCriteria(
@@ -471,9 +480,12 @@ export class MongoItemRepository<
   protected async getInfo(
     id: string,
     collection: Collection<any>,
+    session?: ClientSession,
   ): Promise<any> {
     const array = await collection
-      .aggregate([{ $match: { _id: id } }, { $project: { __info: 1 } }])
+      .aggregate([{ $match: { _id: id } }, { $project: { __info: 1 } }], {
+        session,
+      })
       .toArray();
 
     return array[0] ? array[0]['__info'] : {};
@@ -560,7 +572,11 @@ export class MongoItemRepository<
         type,
         collection: this.config.collection,
         item,
-        options,
+        // A transaction is a live session and connection, which cannot be
+        // stored: the entry keeps only the fact that there was one.
+        options: options?.transaction
+          ? { ...options, transaction: true }
+          : options,
         user,
         error,
         date: new Date(),
