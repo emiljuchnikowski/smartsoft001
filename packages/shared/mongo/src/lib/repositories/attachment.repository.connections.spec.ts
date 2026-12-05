@@ -1,6 +1,6 @@
 import { GridFSBucket, MongoClient } from 'mongodb';
 
-import { IEntity } from '@smartsoft001/domain-core';
+import { DomainValidationError, IEntity } from '@smartsoft001/domain-core';
 
 import { Readable, Writable } from 'stream';
 
@@ -94,6 +94,11 @@ describe('shared-mongo: MongoAttachmentRepository connections', () => {
       find: jest.fn(),
       delete: jest.fn(),
     };
+    // No file is stored yet, unless a test says otherwise.
+    bucket.find.mockReturnValue({
+      hasNext: async () => false,
+      toArray: async () => [],
+    });
     (MongoClient.connect as jest.Mock).mockResolvedValue(client);
     (GridFSBucket as unknown as jest.Mock).mockImplementation(() => bucket);
     repository = new MongoAttachmentRepository<IEntity<string>>(config);
@@ -127,15 +132,83 @@ describe('shared-mongo: MongoAttachmentRepository connections', () => {
       expect(client.close).toHaveBeenCalledTimes(1);
     }, 1000);
 
-    it('rejects when the storage fails and closes its connection', async () => {
+    it('rejects when the storage fails, removes the stored part and closes its connection', async () => {
       const failure = new Error('write failed');
-      bucket.openUploadStreamWithId.mockReturnValue(uploadDouble(failure));
+      const upload = uploadDouble(failure);
+      bucket.openUploadStreamWithId.mockReturnValue(upload);
 
       await expect(
         repository.upload(file(Readable.from([Buffer.from('abc')]))),
       ).rejects.toThrow(failure);
 
+      expect(upload.abort).toHaveBeenCalledTimes(1);
       expect(client.close).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses an id that already has a file, before it writes anything', async () => {
+      bucket.find.mockReturnValue({ hasNext: async () => true });
+
+      await expect(
+        repository.upload(file(Readable.from([Buffer.from('abc')]))),
+      ).rejects.toThrow(DomainValidationError);
+
+      expect(bucket.openUploadStreamWithId).not.toHaveBeenCalled();
+      expect(client.close).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects when the source is closed before its end', async () => {
+      const upload = uploadDouble();
+      bucket.openUploadStreamWithId.mockReturnValue(upload);
+      const source = manualStream();
+      source.push(Buffer.from('abc'));
+
+      const uploading = repository.upload(file(source));
+      await settled();
+      source.destroy();
+
+      await expect(uploading).rejects.toThrow('Premature close');
+      expect(upload.abort).toHaveBeenCalledTimes(1);
+      expect(client.close).toHaveBeenCalledTimes(1);
+    }, 1000);
+
+    it('rejects with the failure of a source that failed while the storage was being reached', async () => {
+      const failure = new Error('source failed early');
+      const source = manualStream();
+      (MongoClient.connect as jest.Mock).mockImplementation(async () => {
+        source.destroy(failure);
+        await settled();
+
+        return client;
+      });
+
+      await expect(repository.upload(file(source))).rejects.toThrow(failure);
+
+      expect(bucket.openUploadStreamWithId).not.toHaveBeenCalled();
+      expect(client.close).toHaveBeenCalledTimes(1);
+    }, 1000);
+
+    it('reports the failure of the source when removing the stored part fails too', async () => {
+      const upload = uploadDouble();
+      upload.abort.mockRejectedValue(new Error('abort failed'));
+      bucket.openUploadStreamWithId.mockReturnValue(upload);
+      const failure = new Error('source failed');
+
+      await expect(
+        repository.upload(file(failingSource(failure))),
+      ).rejects.toThrow(failure);
+
+      expect(client.close).toHaveBeenCalledTimes(1);
+    }, 1000);
+
+    it('writes through a single connection, so that the removal of a failed upload follows its writes', async () => {
+      bucket.openUploadStreamWithId.mockReturnValue(uploadDouble());
+
+      await repository.upload(file(Readable.from([Buffer.from('abc')])));
+
+      expect(MongoClient.connect).toHaveBeenCalledWith(
+        'mongodb://localhost:27017?authSource=test',
+        { maxPoolSize: 1 },
+      );
     });
   });
 
@@ -192,6 +265,34 @@ describe('shared-mongo: MongoAttachmentRepository connections', () => {
       download.push(null);
       expect(await read(stream)).toBe('abc');
       await settled();
+      expect(client.close).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads to the end of the file when a range has no end', async () => {
+      bucket.find.mockReturnValue({
+        toArray: async () => [{ filename: 'notes.txt', length: 20 }],
+      });
+      bucket.openDownloadStream.mockReturnValue(manualStream());
+
+      await repository.getStream('file-1', { start: 5 });
+
+      expect(bucket.openDownloadStream).toHaveBeenCalledWith('file-1', {
+        start: 5,
+        end: 20,
+      });
+    });
+
+    it('closes its connection when the length of the file cannot be read', async () => {
+      const failure = new Error('query failed');
+      bucket.find.mockReturnValue({
+        toArray: async () => {
+          throw failure;
+        },
+      });
+
+      await expect(
+        repository.getStream('file-1', { start: 5 }),
+      ).rejects.toThrow(failure);
       expect(client.close).toHaveBeenCalledTimes(1);
     });
 
