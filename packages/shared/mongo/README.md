@@ -25,7 +25,7 @@ import { MongoModule } from '@smartsoft001/mongo';
 export class DataModule {}
 ```
 
-`forRoot` only builds a provider list. Every repository method opens its own connection when it runs and closes it when it finishes, so importing the module reaches no database and a module that imports it can be compiled and inspected offline. There is no `forFeature`: a second database or a second collection means a second `forRoot` in the module that needs it.
+`forRoot` only builds a provider list. Outside a unit of work every repository method opens its own connection when it runs and closes it when it finishes (a download stream keeps its connection until the stream is done); inside a unit of work the calls that get the transaction run on its connection. So importing the module reaches no database and a module that imports it can be compiled and inspected offline. There is no `forFeature`: a second database or a second collection means a second `forRoot` in the module that needs it.
 
 ## 🔌 What forRoot registers
 
