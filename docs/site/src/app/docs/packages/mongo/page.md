@@ -25,7 +25,7 @@ The manifest declares those four workspace packages as peer dependencies, pinned
 
 [@smartsoft001/domain-core](/docs/packages/domain-core) defines storage as three abstract classes and says nothing about where the data lives. This package supplies the MongoDB answer to all three, and `MongoModule.forRoot` registers them under the abstract classes themselves, which NestJS uses as injection tokens. Application code therefore injects `IItemRepository` and never names a MongoDB type, which is what keeps the domain layer free of the driver.
 
-Connections are opened per operation rather than held open by the module. `forRoot` only builds a provider list, and each repository method calls `MongoClient.connect` when it runs and closes the client when it finishes. Nothing reaches the network while the application is starting, so a module that imports this one can be compiled and inspected without a database anywhere in sight.
+Connections are opened per operation rather than held open by the module. `forRoot` only builds a provider list, and outside a unit of work each repository method calls `MongoClient.connect` when it runs and closes the client when it finishes. Inside a unit of work the calls that get the transaction run on its connection, which the unit of work closes. Nothing reaches the network while the application is starting, so a module that imports this one can be compiled and inspected without a database anywhere in sight.
 
 The repository also maintains a little bookkeeping of its own. It moves `id` to MongoDB's `_id` on the way in and back again on the way out, and it records the acting user and a timestamp under a hidden `__info` field on every create and update, which is stripped from anything it returns.
 
@@ -101,7 +101,7 @@ Every write takes the acting `IUser` from [@smartsoft001/users](/docs/packages/u
 | --------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `MongoAttachmentRepository` | inject `IAttachmentRepository`         | File storage on GridFS: `upload`, `getInfo`, `getStream` and `delete`, bucket named by `collection`. |
 | `MongoUnitOfWork`           | inject `IUnitOfWork`                   | `scope(definition)` runs the callback inside a MongoDB transaction, committing or aborting it.       |
-| `IMongoTransaction`         | the value handed to a `scope` callback | An `ITransaction` carrying the driver's `session`, which the repositories pass to every operation.   |
+| `IMongoTransaction`         | the value handed to a `scope` callback | An `ITransaction` with the driver's `session`, used by the calls that get the transaction.           |
 | `getMongoUrl(config)`       | imported by name                       | Builds the connection string the repositories connect with.                                          |
 
 The change feed payload types `ItemChangedData`, `IItemCreateData`, `IItemUpdateData` and `IItemDeleteData` come out of the same entry point, which is what a subscriber to `changesByCriteria` needs to narrow an event by its `type`.

@@ -218,6 +218,24 @@ describe('shared-mongo: MongoItemRepository inside a unit of work', () => {
     },
   );
 
+  it('closes the connection it opened when the transaction carries none', async () => {
+    jest
+      .spyOn(
+        repository as unknown as { logChange: () => Promise<void> },
+        'logChange',
+      )
+      .mockResolvedValue(undefined);
+
+    await repository.create({ id: '1', name: 'first' }, user, {
+      transaction: { session } as IMongoTransaction,
+    });
+
+    expect(ownClient.db().collection('items').insertOne).toHaveBeenCalledTimes(
+      1,
+    );
+    expect(ownClient.close).toHaveBeenCalledTimes(1);
+  });
+
   it('stores a change log entry for a write made in a transaction', async () => {
     await repository.create({ id: '1', name: 'first' }, user, { transaction });
     await changeLogWritten();

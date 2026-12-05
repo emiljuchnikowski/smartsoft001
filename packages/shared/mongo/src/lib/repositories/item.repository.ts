@@ -674,7 +674,7 @@ export class MongoItemRepository<
     try {
       return await callback(db.collection(this.getCollectionName()));
     } finally {
-      if (!transaction) await client.close();
+      if (client !== transaction?.connection) await client.close();
     }
   }
 }
