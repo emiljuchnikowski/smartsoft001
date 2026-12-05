@@ -85,6 +85,7 @@
     "jest-util": "^30.5.1",
     "jsdom": "^31.0.1",
     "jsonc-eslint-parser": "^3.3.0",
+    "mongodb-memory-server-core": "^11.4.0",
     "ng-packagr": "22.3.0",
     "nx": "24.0.6",
     "playwright": "^1.65.1",
