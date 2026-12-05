@@ -158,6 +158,38 @@ describe('crud-app-services: CrudService attachments', () => {
     expect(await service.getAttachmentInfo('partial')).toBeNull();
   });
 
+  it('does not remember info that was read while the delete was running', async () => {
+    await attachments.upload(file('report', 'abc'));
+    const remove = attachments.delete.bind(attachments);
+    jest.spyOn(attachments, 'delete').mockImplementation(async (id) => {
+      await service.getAttachmentInfo(id);
+      await remove(id);
+    });
+
+    await service.deleteAttachment('report');
+
+    expect(await service.getAttachmentInfo('report')).toBeNull();
+  });
+
+  it('reads the info again after a stream of the attachment failed', async () => {
+    await attachments.upload(file('report', 'abc'));
+    await service.getAttachmentInfo('report');
+    // Removed behind the back of this service, as another instance would.
+    attachments.files.delete('report');
+    jest.spyOn(attachments, 'getStream').mockResolvedValue(
+      new Readable({
+        read() {
+          this.destroy(new Error('FileNotFound'));
+        },
+      }),
+    );
+
+    const stream = await service.getAttachmentStream('report');
+    await new Promise((resolve) => stream.once('close', resolve).resume());
+
+    expect(await service.getAttachmentInfo('report')).toBeNull();
+  });
+
   it('finds the info of an attachment stored after it was asked for', async () => {
     expect(await service.getAttachmentInfo('late')).toBeNull();
 

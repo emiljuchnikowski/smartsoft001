@@ -10,7 +10,7 @@ export function readAttachmentRange(
   header: string | undefined,
   length: number,
 ): AttachmentRange | 'unsatisfiable' | null {
-  const match = /^bytes=(\d*)-(\d*)$/.exec(header?.trim() ?? '');
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(header?.trim() ?? '');
   if (!match) return null;
 
   const [, first, last] = match;
@@ -18,7 +18,9 @@ export function readAttachmentRange(
 
   if (first === '') {
     const suffix = Number(last);
-    if (suffix === 0 || length === 0) return 'unsatisfiable';
+    if (suffix === 0) return 'unsatisfiable';
+    // The last bytes of a file without content are the whole of it.
+    if (length === 0) return null;
 
     return { start: Math.max(length - suffix, 0), end: length };
   }

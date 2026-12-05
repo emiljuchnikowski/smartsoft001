@@ -248,10 +248,29 @@ export class CrudController<T extends IEntity<string>> {
       ? await this.service.getAttachmentStream(id, range)
       : await this.service.getAttachmentStream(id);
 
+    // The client may be gone already, and then nothing would ever read or
+    // destroy the stream.
+    if (response.destroyed) {
+      readstream.destroy();
+      return;
+    }
+
     // Without a listener a failing stream is an uncaught error of the process.
     readstream.on('error', (error) => {
       Logger.error(error, CrudController.name);
-      response.destroy();
+
+      if (response.headersSent) {
+        response.destroy();
+        return;
+      }
+
+      // Nothing was sent yet, so the request still gets an answer. The file
+      // can be gone although its info was found: the info is remembered.
+      for (const name of response.getHeaderNames()) response.removeHeader(name);
+      const missing = (error as { code?: string }).code === 'ENOENT';
+      response
+        .status(missing ? 404 : 500)
+        .json({ details: missing ? 'Invalid id' : 'Internal server error' });
     });
 
     response.on('close', () => {

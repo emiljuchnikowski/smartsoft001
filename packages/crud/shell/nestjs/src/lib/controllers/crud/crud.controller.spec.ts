@@ -29,6 +29,8 @@ class ResponseDouble extends Writable {
   statusCode = 200;
   headers: Record<string, unknown> = {};
   body = Buffer.alloc(0);
+  answer: unknown;
+  headersSent = false;
 
   status(code: number) {
     this.statusCode = code;
@@ -40,10 +42,39 @@ class ResponseDouble extends Writable {
     return this;
   }
 
+  getHeaderNames() {
+    return Object.keys(this.headers);
+  }
+
+  removeHeader(name: string) {
+    delete this.headers[name];
+  }
+
+  json(answer: unknown) {
+    this.headersSent = true;
+    this.answer = answer;
+    this.end();
+    return this;
+  }
+
   override _write(chunk: Buffer, _encoding: BufferEncoding, done: () => void) {
+    this.headersSent = true;
     this.body = Buffer.concat([this.body, chunk]);
     done();
   }
+}
+
+// A stream that delivers only what the test pushes into it.
+function manualStream(): Readable {
+  return new Readable({ read: () => undefined });
+}
+
+function failingStream(failure: Error): Readable {
+  return new Readable({
+    read() {
+      this.destroy(failure);
+    },
+  });
 }
 
 describe('crud-nestjs: CrudController', () => {
@@ -192,6 +223,7 @@ describe('crud-nestjs: CrudController', () => {
 
       it.each([
         ['bytes=2-5', '2345', 'bytes 2-5/20'],
+        ['Bytes=2-5', '2345', 'bytes 2-5/20'],
         ['bytes=0-0', '0', 'bytes 0-0/20'],
         ['bytes=15-', 'fghij', 'bytes 15-19/20'],
         ['bytes=-5', 'fghij', 'bytes 15-19/20'],
@@ -246,22 +278,120 @@ describe('crud-nestjs: CrudController', () => {
         },
       );
 
-      it('should close the response when the stream fails', async () => {
+      it('should answer 404 when the file is gone although its info was found', async () => {
         jest.spyOn(Logger, 'error').mockImplementation(() => undefined);
-        const failure = new Error('file not found');
-        service.getAttachmentStream.mockResolvedValue(
-          new Readable({
-            read() {
-              this.destroy(failure);
-            },
-          }),
-        );
+        const failure = Object.assign(new Error('FileNotFound'), {
+          code: 'ENOENT',
+        });
+        service.getAttachmentStream.mockResolvedValue(failingStream(failure));
 
         await download();
 
-        expect(response.destroyed).toBe(true);
+        expect(response.statusCode).toBe(404);
+        expect(response.answer).toEqual({ details: 'Invalid id' });
+        expect(response.headers).toEqual({});
         expect(response.body).toHaveLength(0);
         expect(Logger.error).toHaveBeenCalledWith(failure, 'CrudController');
+      });
+
+      it('should answer 500 when the stream fails before any byte is sent', async () => {
+        jest.spyOn(Logger, 'error').mockImplementation(() => undefined);
+        service.getAttachmentStream.mockResolvedValue(
+          failingStream(new Error('storage is down')),
+        );
+
+        await download('bytes=2-5');
+
+        expect(response.statusCode).toBe(500);
+        expect(response.answer).toEqual({ details: 'Internal server error' });
+        expect(response.headers).toEqual({});
+      });
+
+      it('should close the response when the stream fails after bytes were sent', async () => {
+        jest.spyOn(Logger, 'error').mockImplementation(() => undefined);
+        const stream = manualStream();
+        service.getAttachmentStream.mockResolvedValue(stream);
+
+        const downloading = download();
+        stream.push(Buffer.from('012'));
+        await new Promise((resolve) => setImmediate(resolve));
+        stream.destroy(new Error('storage is down'));
+        await downloading;
+
+        expect(response.body.toString()).toBe('012');
+        expect(response.destroyed).toBe(true);
+        expect(response.answer).toBeUndefined();
+      });
+
+      it('should destroy the stream when the client is gone before the download starts', async () => {
+        const stream = manualStream();
+        service.getAttachmentStream.mockResolvedValue(stream);
+        response.destroy();
+
+        await controller.downloadAttachment(
+          'file-1',
+          request(),
+          response as unknown as Response,
+        );
+
+        expect(stream.destroyed).toBe(true);
+      });
+
+      it('should destroy the stream when the client leaves during the download', async () => {
+        const stream = manualStream();
+        service.getAttachmentStream.mockResolvedValue(stream);
+
+        const downloading = download();
+        stream.push(Buffer.from('012'));
+        await new Promise((resolve) => setImmediate(resolve));
+        response.destroy();
+        await downloading;
+
+        expect(stream.destroyed).toBe(true);
+      });
+    });
+
+    describe('of a stored file without content', () => {
+      let response: ResponseDouble;
+
+      beforeEach(() => {
+        response = new ResponseDouble();
+        service.getAttachmentInfo.mockResolvedValue({
+          fileName: 'empty.txt',
+          contentType: 'text/plain',
+          length: 0,
+        });
+        service.getAttachmentStream.mockImplementation(async () =>
+          Readable.from([]),
+        );
+      });
+
+      it('should send the empty file for a suffix range', async () => {
+        const closed = new Promise((resolve) => response.on('close', resolve));
+
+        await controller.downloadAttachment(
+          'file-0',
+          { headers: { range: 'bytes=-5' } } as Request,
+          response as unknown as Response,
+        );
+        await closed;
+
+        expect(response.statusCode).toBe(200);
+        expect(response.headers['Content-Length']).toBe(0);
+        expect(response.body).toHaveLength(0);
+      });
+
+      it('should refuse a range that starts at its first byte', async () => {
+        const error = await controller
+          .downloadAttachment(
+            'file-0',
+            { headers: { range: 'bytes=0-' } } as Request,
+            response as unknown as Response,
+          )
+          .catch((thrown: unknown) => thrown);
+
+        expect((error as HttpException).getStatus()).toBe(416);
+        expect(response.headers['Content-Range']).toBe('bytes */0');
       });
     });
   });

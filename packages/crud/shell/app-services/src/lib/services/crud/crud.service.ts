@@ -275,17 +275,28 @@ export class CrudService<T extends IEntity<string>> {
     return info;
   }
 
-  getAttachmentStream(
+  async getAttachmentStream(
     id: string,
     options?: { start: number; end?: number },
   ): Promise<Readable> {
-    return this.attachmentRepository.getStream(id, options);
+    const stream = await this.attachmentRepository.getStream(id, options);
+    // A failing stream means the remembered info may describe a file that
+    // is gone, for example one deleted by another instance.
+    stream.once('error', () => this._attachmentInfo.delete(id));
+
+    return stream;
   }
 
   async deleteAttachment(id: string): Promise<void> {
     this._attachmentInfo.delete(id);
 
-    return this.attachmentRepository.delete(id);
+    try {
+      await this.attachmentRepository.delete(id);
+    } finally {
+      // A lookup that started while the delete was running may have
+      // remembered the file that is now gone.
+      this._attachmentInfo.delete(id);
+    }
   }
 
   /** Upload limits for the HTTP attachment route, from `SharedConfig` or the defaults. */
