@@ -5,62 +5,55 @@ import { IUser } from '@smartsoft001/users';
 import { IEntity, ISpecification } from './interfaces';
 
 /**
- * ITransaction defines the structure of a transaction context that can be used to
- * perform a series of database operations as a single atomic unit of work.
- *
- * @interface ITransaction
+ * The transaction opened by `IUnitOfWork.scope`. Application code only passes
+ * it on, as `IItemRepositoryOptions.transaction`, to every repository call
+ * that has to join the transaction.
  */
 export interface ITransaction {
   /**
-   * The connection object that provides access to the database.
-   *
-   * This property typically represents the active database connection that is used
-   * to execute operations within the transaction. The exact type of the connection
-   * may vary depending on the database being used (e.g., MongoDB, SQL, etc.).
-   *
-   * @type {any}
+   * The storage connection the transaction runs on. Meant for repository
+   * implementations; its type depends on the storage, hence `any`.
    */
   connection: any;
 }
 
 /**
- * IUnitOfWork is an abstract class that defines the contract for managing transactional operations
- * across multiple repositories or services. This pattern ensures that a set of operations either
- * all succeed or all fail, maintaining data consistency.
- *
- * @interface IUnitOfWork
+ * Runs several repository calls as one transaction: either all of them take
+ * effect or none does. Each storage has its own implementation, for example
+ * `MongoUnitOfWork` in `@smartsoft001/mongo`.
  */
 export abstract class IUnitOfWork {
   /**
-   * Executes a set of operations within a transactional scope.
+   * Opens a transaction, runs `definition` inside it and commits when
+   * `definition` resolves. An implementation may run `definition` more than
+   * once: `MongoUnitOfWork` repeats it after a transient storage error. So
+   * whatever `definition` does outside the transaction has to be safe to
+   * repeat.
    *
-   * @param {function(ITransaction): Promise<void>} definition - A function that contains the operations to be executed within the transaction.
-   * The function receives an `ITransaction` object that provides the necessary context for the transaction.
-   *
-   * @returns {Promise<void>} - A promise that resolves when the transactional operations are completed successfully.
-   *
-   * @throws {Error} - Throws an error if the transaction fails, in which case all operations are rolled back.
+   * @param definition - The calls that make up the unit. Each of them has to
+   * get the given transaction in its options; a call without it runs outside
+   * the transaction and is not rolled back. The methods that read by
+   * criteria or by a specification, the counts and `clear` take no
+   * transaction, so they do not see the uncommitted changes.
+   * @throws The error that `definition` rejected with, after the transaction
+   * has been rolled back, or the error of a failed commit.
    *
    * @example
-   * await this.unitOfWork.scope(async (tx) => {
-   *       await this.itemRepository.updatePartial(
-   *         {
-   *           id: id1,
-   *           status: "finished",
-   *         },
-   *         user,
-   *         { transaction: tx }
-   *       );
+   * ```ts
+   * await this.unitOfWork.scope(async (transaction) => {
+   *   await this.itemRepository.updatePartial(
+   *     { id: firstId, status: 'finished' },
+   *     user,
+   *     { transaction },
+   *   );
    *
-   *       await this.itemRepository.updatePartial(
-   *           {
-   *             id: id2,
-   *             status: "finished",
-   *           },
-   *           user,
-   *           { transaction: tx }
-   *       );
+   *   await this.itemRepository.updatePartial(
+   *     { id: secondId, status: 'finished' },
+   *     user,
+   *     { transaction },
+   *   );
    * });
+   * ```
    */
   abstract scope(
     definition: (transaction: ITransaction) => Promise<void>,
@@ -68,32 +61,33 @@ export abstract class IUnitOfWork {
 }
 
 /**
- *
- * @interface IItemRepositoryOptions
+ * Options of the `IItemRepository` methods that can take part in a
+ * transaction.
  */
 export interface IItemRepositoryOptions {
+  /** The transaction the call joins, as received in `IUnitOfWork.scope`. */
   transaction: ITransaction;
 }
 
 /**
- * IItemRepository is an abstract class that defines the contract for a repository
- * responsible for managing entities of type `T` in a storage system. This repository
- * interface provides a set of methods for creating, updating, deleting, and querying
- * entities, with support for transactional operations and various query criteria.
+ * Storage of the entities of one type. Domain and application code depend on
+ * this contract and not on a database; a NestJS module binds an
+ * implementation to it, for example `MongoItemRepository` from
+ * `@smartsoft001/mongo`.
  *
- * @template T - The type of entity that this repository will manage. The entity should extend `IEntity<string>`.
+ * Criteria are query objects: field names with the values they must have,
+ * and the query operators of the storage. The specifications of this package
+ * use `$or` and `$and` of MongoDB.
  *
- * @interface IItemRepository
+ * @template T - Type of the stored entity.
  */
 export abstract class IItemRepository<T extends IEntity<string>> {
   /**
-   * Creates a new entity in the storage system.
+   * Stores a new entity. The caller sets its `id`: the repository does not
+   * generate one, and the `id` must not be in use.
    *
-   * @param {T} item - The entity to be created.
-   * @param {IUser} user - The user performing the operation.
-   * @param {IItemRepositoryOptions} [options] - Optional parameters for the operation, including transaction context.
-   *
-   * @returns {Promise<void>} - A promise that resolves when the entity is successfully created.
+   * @param user - The user the change is attributed to; `null` when it has
+   * no author.
    */
   abstract create(
     item: T,
@@ -102,13 +96,11 @@ export abstract class IItemRepository<T extends IEntity<string>> {
   ): Promise<void>;
 
   /**
-   * Creates multiple entities in the storage system.
+   * Stores several new entities in one call. Each `id` has to be set and not
+   * in use, as in `create`, and the list must not be empty. Without a
+   * transaction, a failure may leave a part of the list stored.
    *
-   * @param {T[]} list - The list of entities to be created.
-   * @param {IUser} user - The user performing the operation.
-   * @param {IItemRepositoryOptions} [options] - Optional parameters for the operation, including transaction context.
-   *
-   * @returns {Promise<void>} - A promise that resolves when all entities are successfully created.
+   * @param user - The user the change is attributed to.
    */
   abstract createMany(
     list: T[],
@@ -117,13 +109,12 @@ export abstract class IItemRepository<T extends IEntity<string>> {
   ): Promise<void>;
 
   /**
-   * Updates an existing entity in the storage system.
+   * Replaces the stored entity that has the `id` of `item` with `item`, so a
+   * field missing from `item` is removed. Use `updatePartial` to change only
+   * some fields. Does nothing when no entity has this `id`.
    *
-   * @param {T} item - The entity to be updated.
-   * @param {IUser} user - The user performing the operation.
-   * @param {IItemRepositoryOptions} [options] - Optional parameters for the operation, including transaction context.
-   *
-   * @returns {Promise<void>} - A promise that resolves when the entity is successfully updated.
+   * @param user - The user the change is attributed to; `null` when it has
+   * no author.
    */
   abstract update(
     item: T,
@@ -132,13 +123,13 @@ export abstract class IItemRepository<T extends IEntity<string>> {
   ): Promise<void>;
 
   /**
-   * Partially updates an existing entity in the storage system.
+   * Sets the fields present in `item` and leaves the other fields of the
+   * stored entity as they are. Each field is replaced as a whole: a nested
+   * object is not merged with the stored one. Does nothing when no entity
+   * has this `id`.
    *
-   * @param {Partial<T> & { id: string }} item - The partial entity data to be updated along with the entity's ID.
-   * @param {IUser} user - The user performing the operation.
-   * @param {IItemRepositoryOptions} [options] - Optional parameters for the operation, including transaction context.
-   *
-   * @returns {Promise<void>} - A promise that resolves when the entity is successfully updated.
+   * @param user - The user the change is attributed to; `null` when it has
+   * no author.
    */
   abstract updatePartial(
     item: Partial<T> & { id: string },
@@ -147,14 +138,9 @@ export abstract class IItemRepository<T extends IEntity<string>> {
   ): Promise<void>;
 
   /**
-   * Partially updates multiple entities that match the specified criteria.
+   * Sets the fields of `set` on every entity that matches `criteria`.
    *
-   * @param {any} criteria - The criteria used to select the entities to be updated.
-   * @param {Partial<T>} set - The partial data to be set on the matching entities.
-   * @param {IUser} user - The user performing the operation.
-   * @param {IItemRepositoryOptions} [options] - Optional parameters for the operation, including transaction context.
-   *
-   * @returns {Promise<void>} - A promise that resolves when the entities are successfully updated.
+   * @param user - The user the change is attributed to.
    */
   abstract updatePartialManyByCriteria(
     criteria: any,
@@ -174,14 +160,12 @@ export abstract class IItemRepository<T extends IEntity<string>> {
    * semantics, so implement it in any repository that backs concurrent writers.
    * Equality only: values are compared as literals, never as query operators.
    *
-   * @param {string} id - The ID of the entity to update.
-   * @param {Partial<T>} expected - Fields and the values they must still hold.
-   * @param {Partial<T>} set - The partial data to set when they do.
-   * @param {IUser} user - The user performing the operation.
-   * @param {IItemRepositoryOptions} [options] - Optional parameters, including transaction context.
-   *
-   * @returns {Promise<boolean>} - `true` when the entity matched and was updated, `false` when
-   * it is missing or another writer changed one of the `expected` fields first.
+   * @param expected - Fields and the values they must still hold.
+   * @param set - The fields to write when they do.
+   * @param user - The user the change is attributed to; `null` when it has
+   * no author.
+   * @returns `true` when the entity matched and was updated, `false` when it
+   * is missing or another writer changed one of the `expected` fields first.
    */
   compareAndSet?(
     id: string,
@@ -192,14 +176,9 @@ export abstract class IItemRepository<T extends IEntity<string>> {
   ): Promise<boolean>;
 
   /**
-   * Partially updates multiple entities that match the specified specification.
+   * Sets the fields of `set` on every entity that meets `spec`.
    *
-   * @param {ISpecification} spec - The specification used to select the entities to be updated.
-   * @param {Partial<T>} set - The partial data to be set on the matching entities.
-   * @param {IUser} user - The user performing the operation.
-   * @param {IItemRepositoryOptions} [options] - Optional parameters for the operation, including transaction context.
-   *
-   * @returns {Promise<void>} - A promise that resolves when the entities are successfully updated.
+   * @param user - The user the change is attributed to.
    */
   abstract updatePartialManyBySpecification(
     spec: ISpecification,
@@ -209,13 +188,9 @@ export abstract class IItemRepository<T extends IEntity<string>> {
   ): Promise<void>;
 
   /**
-   * Deletes an entity from the storage system by its ID.
+   * Removes the entity with this `id`. Does nothing when no entity has it.
    *
-   * @param {string} id - The ID of the entity to be deleted.
-   * @param {IUser} user - The user performing the operation.
-   * @param {IItemRepositoryOptions} [options] - Optional parameters for the operation, including transaction context.
-   *
-   * @returns {Promise<void>} - A promise that resolves when the entity is successfully deleted.
+   * @param user - The user the change is attributed to.
    */
   abstract delete(
     id: string,
@@ -224,12 +199,9 @@ export abstract class IItemRepository<T extends IEntity<string>> {
   ): Promise<void>;
 
   /**
-   * Retrieves an entity from the storage system by its ID.
+   * Reads the entity with this `id`.
    *
-   * @param {string} id - The ID of the entity to be retrieved.
-   * @param {IItemRepositoryOptions} [repoOptions] - Optional parameters for the operation, including transaction context.
-   *
-   * @returns {Promise<T | null>} - A promise that resolves to the retrieved entity, or `null` when no entity has that ID.
+   * @returns The entity, or `null` when no entity has this `id`.
    */
   abstract getById(
     id: string,
@@ -237,12 +209,14 @@ export abstract class IItemRepository<T extends IEntity<string>> {
   ): Promise<T | null>;
 
   /**
-   * Retrieves entities from the storage system that match the specified criteria.
+   * Reads the entities that match `criteria`.
    *
-   * @param {any} criteria - The criteria used to select the entities.
-   * @param {any} [options] - Optional parameters for the operation, such as pagination or sorting.
-   *
-   * @returns {Promise<{ data: T[]; totalCount: number }>} - A promise that resolves to an object containing the matching entities and the total count.
+   * @param options - Settings of the read, such as paging and sorting. The
+   * implementation defines the keys: `MongoItemRepository` reads, among
+   * others, `skip`, `limit`, `sort` and `project`.
+   * @returns In `data` the entities found, limited by `options`; in
+   * `totalCount` the number of all entities that match, regardless of
+   * paging.
    */
   abstract getByCriteria(
     criteria: any,
@@ -250,12 +224,14 @@ export abstract class IItemRepository<T extends IEntity<string>> {
   ): Promise<{ data: T[]; totalCount: number }>;
 
   /**
-   * Retrieves entities from the storage system that match the specified specification.
+   * Reads the entities that meet `spec`.
    *
-   * @param {ISpecification} spec - The specification used to select the entities.
-   * @param {any} [options] - Optional parameters for the operation, such as pagination or sorting.
-   *
-   * @returns {Promise<{ data: T[]; totalCount: number }>} - A promise that resolves to an object containing the matching entities and the total count.
+   * @param options - Settings of the read, such as paging and sorting. The
+   * implementation defines the keys: `MongoItemRepository` reads, among
+   * others, `skip`, `limit`, `sort` and `project`.
+   * @returns In `data` the entities found, limited by `options`; in
+   * `totalCount` the number of all entities that meet `spec`, regardless of
+   * paging.
    */
   abstract getBySpecification(
     spec: ISpecification,
@@ -263,88 +239,58 @@ export abstract class IItemRepository<T extends IEntity<string>> {
   ): Promise<{ data: T[]; totalCount: number }>;
 
   /**
-   * Counts the number of entities in the storage system that match the specified criteria.
-   *
-   * @param {any} criteria - The criteria used to count the entities.
-   *
-   * @returns {Promise<number>} - A promise that resolves to the count of matching entities.
+   * Counts the entities that match `criteria` without reading them.
    */
   abstract countByCriteria(criteria: any): Promise<number>;
 
   /**
-   * Counts the number of entities in the storage system that match the specified specification.
-   *
-   * @param {ISpecification} spec - The specification used to count the entities.
-   *
-   * @returns {Promise<number>} - A promise that resolves to the count of matching entities.
+   * Counts the entities that meet `spec` without reading them.
    */
   abstract countBySpecification(spec: ISpecification): Promise<number>;
 
   /**
-   * Clears all entities from the storage system.
+   * Removes every entity of this repository.
    *
-   * @param user
-   *
-   * @returns {Promise<void>} - A promise that resolves when the storage system is cleared.
+   * @param user - The user the change is attributed to. The type also admits
+   * `IItemRepositoryOptions`, but `MongoItemRepository` reads the argument as
+   * the user.
    */
   abstract clear(user: IUser | IItemRepositoryOptions): Promise<void>;
 
   /**
-   * Returns an observable that emits changes to entities that match the specified criteria.
+   * Reports every creation, change and removal of an entity that happens
+   * while the returned stream is subscribed. The stream does not complete;
+   * unsubscribe to release the storage connection it holds.
    *
-   * @param {any} criteria - The criteria used to select the entities to observe.
-   *
-   * @returns {Observable<any>} - An observable that emits changes to the matching entities.
+   * @param criteria - With `id`, only changes of that entity are reported; an
+   * empty object reports the changes of all entities.
+   * @returns A stream of change descriptions. Their shape is defined by the
+   * implementation, hence `any`: `MongoItemRepository` emits
+   * `ItemChangedData` (`id`, `type`, `data`).
    */
   abstract changesByCriteria(criteria: { id?: string }): Observable<any>;
 }
 
 /**
- * IAttachmentRepository is an abstract class that defines the contract for managing file attachments
- * in a storage system. This interface can be implemented to work with various storage backends, such as
- * MongoDB GridFS, Amazon S3, Google Cloud Storage, or any other file storage solution.
+ * Storage of files attached to entities: the content as a stream, together
+ * with the file name and the content type. A NestJS module binds an
+ * implementation to it, for example `MongoAttachmentRepository` from
+ * `@smartsoft001/mongo`, which keeps the files in GridFS.
  *
- * @template T - The type of the entity that this repository will manage. The entity should extend `IEntity<string>`.
- *
- * @interface IAttachmentRepository
+ * @template T - Type of the entity the files belong to. No method uses it.
  */
 export abstract class IAttachmentRepository<T extends IEntity<string>> {
   /**
-   * Uploads a file to the storage system.
+   * Stores the content of `data.stream` as a new file.
    *
-   * @param {Object} data - The data required to upload the file.
-   * @param {string} data.id - A unique identifier for the file.
-   * @param {string} data.fileName - The name of the file to be uploaded.
-   * @param {Stream} data.stream - The stream of the file to be uploaded.
-   * @param {string} data.mimeType - The MIME type of the file.
-   * @param {string} data.encoding - The encoding of the file.
-   *
-   * @param {Object} [options] - Optional parameters for the upload.
-   * @param {Function} [options.streamCallback] - A callback function that gets invoked with the upload stream.
-   *
-   * @returns {Promise<void>} - A promise that resolves when the upload is complete.
-   *
-   * @throws {Error} - Throws an error if the upload fails.
-   *
-   * @example
-   * // Example usage with MongoDB implementation:
-   * const repository = new MongoAttachmentRepository(config);
-   *
-   * const fileStream = fs.createReadStream('/path/to/file');
-   *
-   * await repository.upload({
-   *   id: 'unique-file-id',
-   *   fileName: 'example.txt',
-   *   stream: fileStream,
-   *   mimeType: 'text/plain',
-   *   encoding: 'utf-8'
-   * }, {
-   *   streamCallback: (writeStream) => {
-   *     console.log('Upload started');
-   *   }
-   * });
-   *
-   * console.log('File uploaded successfully');
+   * @param data - The file: the `id` it is stored under, which must not be
+   * in use; the `fileName` and the `mimeType`, which `getInfo` returns later
+   * (the type as `contentType`); the content in `stream`; and the transfer
+   * `encoding` reported by the upload parser, which
+   * `MongoAttachmentRepository` does not store.
+   * @param options - `streamCallback` gets the write stream of the storage
+   * before the content goes into it, for example to follow the progress.
+   * @returns A promise that resolves when the whole content is stored.
    */
   abstract upload(
     data: {
@@ -358,30 +304,25 @@ export abstract class IAttachmentRepository<T extends IEntity<string>> {
   ): Promise<void>;
 
   /**
-   * Retrieves metadata information about a file stored in the storage system.
+   * Reads the description of a file without its content.
    *
-   * @param {string} id - The unique identifier of the file.
-   *
-   * @returns {Promise<{ fileName: string, contentType: string, length: number } | null>}
-   * - A promise that resolves to an object containing file metadata, or `null` if the file is not found.
-   *
-   * @throws {Error} - Throws an error if retrieving the file information fails.
+   * @returns The file name, the content type and the `length` in bytes, or
+   * `null` when no file has this `id`.
    */
   abstract getInfo(
     id: string,
   ): Promise<{ fileName: string; contentType: string; length: number } | null>;
 
   /**
-   * Retrieves a stream for downloading a file from the storage system.
+   * Opens the content of a file for reading.
    *
-   * @param {string} id - The unique identifier of the file.
-   * @param {Object} [options] - Optional parameters for retrieving a specific range of the file.
-   * @param {number} [options.start] - The starting byte position for the stream.
-   * @param {number} [options.end] - The ending byte position for the stream; omitted means "to the end of the file".
-   *
-   * @returns {Promise<any>} - A promise that resolves to a readable stream of the file.
-   *
-   * @throws {Error} - Throws an error if retrieving the file stream fails.
+   * @param options - Limits the read to a part of the file: it starts at byte
+   * `start`, counted from 0, and stops before byte `end`, so the HTTP range
+   * `bytes=0-499` is `{ start: 0, end: 500 }`. Always give `end`: to read up
+   * to the end of the file, pass the `length` from `getInfo`.
+   * @returns A readable stream of the content. The promise may resolve also
+   * when no file has this `id`; the stream then fails when it is read, so
+   * call `getInfo` first and handle the `error` event of the stream.
    */
   abstract getStream(
     id: string,
@@ -389,13 +330,8 @@ export abstract class IAttachmentRepository<T extends IEntity<string>> {
   ): Promise<any>;
 
   /**
-   * Deletes a file from the storage system.
-   *
-   * @param {string} id - The unique identifier of the file to be deleted.
-   *
-   * @returns {Promise<void>} - A promise that resolves when the file has been successfully deleted.
-   *
-   * @throws {Error} - Throws an error if the deletion fails.
+   * Removes the file with this `id`. `MongoAttachmentRepository` rejects
+   * when no file has it.
    */
   abstract delete(id: string): Promise<void>;
 }
