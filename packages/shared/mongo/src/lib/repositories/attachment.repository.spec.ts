@@ -13,6 +13,7 @@ jest.mock('mongodb', () => {
   const mockToArray = jest.fn();
   const mockFind = jest.fn().mockReturnValue({
     toArray: mockToArray, // Return a mock cursor with toArray method
+    hasNext: jest.fn().mockResolvedValue(false), // No file is stored under the id yet
   });
 
   const mockWriteStream = {
@@ -203,7 +204,9 @@ describe('shared-mongo: MongoAttachmentRepository', () => {
     mockStream._read = jest.fn();
     data.stream = mockStream;
     model.upload(data);
-    expect(MongoClient.connect).toHaveBeenCalledWith(mockUrl);
+    expect(MongoClient.connect).toHaveBeenCalledWith(mockUrl, {
+      maxPoolSize: 1,
+    });
   });
 
   it('upload() should resolve the upload promise', async () => {

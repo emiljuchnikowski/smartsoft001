@@ -5,7 +5,10 @@ import {
   Delete,
   Get,
   HttpCode,
+  HttpException,
+  HttpStatus,
   Inject,
+  Logger,
   NotFoundException,
   Optional,
   Param,
@@ -41,6 +44,7 @@ import {
   AuthJwtGuard,
   AuthOrAnonymousJwtGuard,
 } from '../../guards/auth/auth.guard';
+import { readAttachmentRange } from './attachment-range';
 import { parseHttpQuery } from './http-query';
 import { IQ2mResult } from './query-to-mongo';
 import { readAttachment } from './read-attachment';
@@ -230,50 +234,69 @@ export class CrudController<T extends IEntity<string>> {
       throw new NotFoundException('Invalid id');
     }
 
-    if (request.headers.range) {
-      const range = request.headers.range.substr(6).split('-');
-      const start = parseInt(range[0], 10);
-      // An open-ended range (`bytes=100-`) reads to the end of the file.
-      const end = parseInt(range[1], 10) || undefined;
+    const range = readAttachmentRange(request.headers.range, fileInfo.length);
 
-      const readstream = await this.service.getAttachmentStream(id, {
-        start,
-        end,
-      });
+    if (range === 'unsatisfiable') {
+      response.set({ 'Content-Range': `bytes */${fileInfo.length}` });
+      throw new HttpException(
+        'Requested range not satisfiable',
+        HttpStatus.REQUESTED_RANGE_NOT_SATISFIABLE,
+      );
+    }
 
+    const readstream = range
+      ? await this.service.getAttachmentStream(id, range)
+      : await this.service.getAttachmentStream(id);
+
+    // The client may be gone already, and then nothing would ever read or
+    // destroy the stream.
+    if (response.destroyed) {
+      readstream.destroy();
+      return;
+    }
+
+    // Without a listener a failing stream is an uncaught error of the process.
+    readstream.on('error', (error) => {
+      Logger.error(error, CrudController.name);
+
+      if (response.headersSent) {
+        response.destroy();
+        return;
+      }
+
+      // Nothing was sent yet, so the request still gets an answer. The file
+      // can be gone although its info was found: the info is remembered.
+      for (const name of response.getHeaderNames()) response.removeHeader(name);
+      const missing = (error as { code?: string }).code === 'ENOENT';
+      response
+        .status(missing ? 404 : 500)
+        .json({ details: missing ? 'Invalid id' : 'Internal server error' });
+    });
+
+    response.on('close', () => {
+      readstream.destroy();
+    });
+
+    if (range) {
       response.status(206);
       response.set({
         'Accept-Ranges': 'bytes',
         'Content-Type': fileInfo.contentType,
-        'Content-Range': `bytes ${start}-${end ? end : fileInfo.length - 1}/${
-          fileInfo.length
-        }`,
-        'Content-Length': (end ? end : fileInfo.length) - start,
+        'Content-Range': `bytes ${range.start}-${range.end - 1}/${fileInfo.length}`,
+        'Content-Length': range.end - range.start,
         'Content-Disposition': `attachment; filename="${encodeURI(fileInfo.fileName)}"`,
       });
-
-      response.on('close', () => {
-        readstream.destroy();
-      });
-
-      readstream.pipe(response);
     } else {
-      const readstream = await this.service.getAttachmentStream(id);
-
-      response.on('close', () => {
-        readstream.destroy();
-      });
-
       response.status(200);
       response.set({
-        'Accept-Range': 'bytes',
+        'Accept-Ranges': 'bytes',
         'Content-Type': fileInfo.contentType,
         'Content-Length': fileInfo.length,
         'Content-Disposition': `attachment; filename="${encodeURI(fileInfo.fileName)}"`,
       });
-
-      readstream.pipe(response);
     }
+
+    readstream.pipe(response);
   }
 
   @UseGuards(AuthJwtGuard)

@@ -37,7 +37,7 @@ const mockAttachRepo = () => ({
   getInfo: jest
     .fn()
     .mockResolvedValue({ fileName: 'f', contentType: 'c', length: 1 }),
-  getStream: jest.fn().mockResolvedValue({}),
+  getStream: jest.fn().mockResolvedValue(Readable.from(['abc'])),
   delete: jest.fn(),
 });
 const mockPerm = () => ({ valid: jest.fn() });
