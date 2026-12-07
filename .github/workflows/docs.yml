@@ -57,7 +57,7 @@ jobs:
       - name: Load & cache dependencies
         uses: ./.github/actions/cached-deps
         with:
-          node-version: '26.5.1'
+          node-version: '26.14.0'
       - name: Verify installation from npm
         run: npx nx run docs:install-smoke
         env:
@@ -172,7 +172,7 @@ jobs:
       - name: Load & cache dependencies
         uses: ./.github/actions/cached-deps
         with:
-          node-version: '26.5.1'
+          node-version: '26.14.0'
       - name: Resolve Playwright version
         id: playwright
         run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
