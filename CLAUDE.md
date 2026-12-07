@@ -11,7 +11,7 @@ Nx monorepo with shared libraries for Angular, React, NestJS, and Ionic projects
 - **Angular**: 22.3.0 (CLI and build tools 22.2.7: Nx 24 cannot load `@angular-devkit/architect` 0.2203)
 - **React**: 19.3 (`react`, `react-dom`)
 - **NestJS**: 12.5.1
-- **Nx**: 24.0.6
+- **Nx**: 24.1.1
 - **TypeScript**: 6.0.3 (Angular 22 supports `>=6.0 <6.1`; TypeScript 7 waits for Angular, see the Upgrading page)
 - **Storybook**: 10.6.7 (`@storybook/angular`; `@storybook/react-vite` on Vite 8 for React)
 - **Jest**: 30.5 (Testing Library 16 for React)
