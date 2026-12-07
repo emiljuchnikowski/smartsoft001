@@ -52,7 +52,7 @@ jobs:
         id: cache-deps
         uses: ./.github/actions/cached-deps
         with:
-          node-version: '26.5.1'
+          node-version: '26.14.0'
       - run: npx nx-cloud start-ci-run --distribute-on="3 linux-medium-js" --stop-agents-after="build"
       - run: npx nx format:check
       - run: npx nx affected -t lint test build check
@@ -201,7 +201,7 @@ jobs:
       # starter installs its own dependencies into a scratch directory.
       - uses: actions/setup-node@v7
         with:
-          node-version: '26.5.1'
+          node-version: '26.14.0'
       - name: Generate the starter from the example application
         run: npm run build:starter -- --version "${{ needs.main.outputs.version }}" --frontend "${{ matrix.frontend }}" --target "$RUNNER_TEMP/starter"
       # A clean clone of the generated commit has to install from the
