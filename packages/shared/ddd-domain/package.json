@@ -1,7 +1,7 @@
 {
   "name": "@smartsoft001/ddd-domain",
   "type": "commonjs",
-  "version": "2.216.0",
+  "version": "2.217.0",
   "description": "Base classes for domain-driven design: the aggregate root that records domain events, the event type registry, and the ports that load and save an aggregate.",
   "license": "MIT",
   "publishConfig": {
