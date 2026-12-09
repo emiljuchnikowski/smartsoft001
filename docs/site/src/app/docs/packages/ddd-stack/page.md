@@ -1,0 +1,44 @@
+---
+title: '@smartsoft001/ddd-stack'
+section: Packages
+order: 4.5
+package: '@smartsoft001/ddd-stack'
+nextjs:
+  metadata:
+    title: '@smartsoft001/ddd-stack'
+    description: '@smartsoft001/ddd-stack installs the domain-driven design building blocks of the framework at one version.'
+---
+
+`@smartsoft001/ddd-stack` installs the domain-driven design building blocks of the framework at one version. {% .lead %}
+
+---
+
+## Install
+
+```bash
+npm install @smartsoft001/ddd-stack
+```
+
+## What it is
+
+It ships no code of its own, only pinned dependencies, so a service written with aggregates and domain events gets its building blocks with one command. Today the set is [`@smartsoft001/ddd-domain`](/docs/packages/ddd-domain). A NestJS service installs it next to [`@smartsoft001/nestjs-stack`](/docs/packages/nestjs-stack), which brings `domain-core` with the domain errors and `AppExceptionFilter`.
+
+## Usage
+
+After installing, an aggregate extends the base class from the set:
+
+{% snippet file="node/src/ddd-domain/order-aggregate.example.ts" region="usage" /%}
+
+## API
+
+None of its own. The package is a manifest with pinned dependencies, so what it brings is its whole interface:
+
+| Package                                                 |
+| ------------------------------------------------------- |
+| [`@smartsoft001/ddd-domain`](/docs/packages/ddd-domain) |
+
+Every version is pinned exactly, so the set installs at one version and a release never leaves two of these packages on different ones.
+
+## Related packages
+
+[`@smartsoft001/ddd-domain`](/docs/packages/ddd-domain) documents the aggregate root, the domain events and the repository ports; [`@smartsoft001/nestjs-stack`](/docs/packages/nestjs-stack) the NestJS side of a service.

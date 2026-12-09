@@ -107,6 +107,12 @@ install_payments() {
   # #endregion
 }
 
+install_ddd() {
+  # #region install-ddd
+  npm install @smartsoft001/ddd-stack
+  # #endregion
+}
+
 install_full_stack() {
   # #region install-full-stack
   npm install @smartsoft001/full-stack
@@ -157,6 +163,9 @@ install_nestjs
 
 step='install the payments stack'
 install_payments
+
+step='install the DDD stack'
+install_ddd
 
 step='install the full stack'
 install_full_stack

@@ -57,14 +57,15 @@ The commands on this page are the ones the smoke test runs, and it starts from a
 
 Each package is published on its own, but a project rarely wants one of them. A few meta packages group the rest by what a project actually is, and pin one version of each library they bring, so the whole set stays consistent.
 
-| Package                        | For                                       | Brings                                                                                                                |
-| ------------------------------ | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `@smartsoft001/core`           | Any project                               | The model decorators, the domain contracts, the helpers and the shared DTOs. No UI framework, no server, no database. |
-| `@smartsoft001/angular-stack`  | An Angular application                    | `core`, the Angular UI library and the Angular CRUD screens.                                                          |
-| `@smartsoft001/react-stack`    | A React application                       | `core`, the React UI library and the React CRUD screens.                                                              |
-| `@smartsoft001/nestjs-stack`   | A NestJS service                          | `core`, the module helpers, MongoDB access and the CRUD and auth shells.                                              |
-| `@smartsoft001/full-stack`     | An Angular frontend plus a NestJS backend | `core` and both of those runtime stacks, so such a project installs the whole framework with one command.             |
-| `@smartsoft001/payments-stack` | A service that takes payments             | The transaction family and the PayPal, PayU, Paynow and Revolut integrations.                                         |
+| Package                        | For                                             | Brings                                                                                                                |
+| ------------------------------ | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `@smartsoft001/core`           | Any project                                     | The model decorators, the domain contracts, the helpers and the shared DTOs. No UI framework, no server, no database. |
+| `@smartsoft001/angular-stack`  | An Angular application                          | `core`, the Angular UI library and the Angular CRUD screens.                                                          |
+| `@smartsoft001/react-stack`    | A React application                             | `core`, the React UI library and the React CRUD screens.                                                              |
+| `@smartsoft001/nestjs-stack`   | A NestJS service                                | `core`, the module helpers, MongoDB access and the CRUD and auth shells.                                              |
+| `@smartsoft001/full-stack`     | An Angular frontend plus a NestJS backend       | `core` and both of those runtime stacks, so such a project installs the whole framework with one command.             |
+| `@smartsoft001/payments-stack` | A service that takes payments                   | The transaction family and the PayPal, PayU, Paynow and Revolut integrations.                                         |
+| `@smartsoft001/ddd-stack`      | A service built on aggregates and domain events | The DDD building blocks: the aggregate root, domain events and repository ports.                                      |
 
 The split follows what a project runs on rather than where the code sits: the React frontend has its own stack next to the Angular one, and `core` is the same for both.
 
@@ -80,13 +81,13 @@ A project with both halves installs the whole framework with one command:
 
 {% snippet file="install/install.sh" region="install-full-stack" /%}
 
-That brings `core` and both runtime stacks at one version. The two sections below then apply to each half; nothing else is needed. Payments stay a separate opt-in, described under NestJS.
+That brings `core` and both runtime stacks at one version. The two sections below then apply to each half; nothing else is needed. Payments and the DDD set stay separate opt-ins, described under NestJS.
 
 {% /framework %}
 
 {% framework name="react" %}
 
-`full-stack` brings the Angular stack, so a React project with a NestJS backend installs the two stacks it runs on: `react-stack` for the frontend and `nestjs-stack` for the backend, each with the command of its section below. Both pin `core` at the version of their release, so install them from the same release. Payments stay a separate opt-in, described under NestJS.
+`full-stack` brings the Angular stack, so a React project with a NestJS backend installs the two stacks it runs on: `react-stack` for the frontend and `nestjs-stack` for the backend, each with the command of its section below. Both pin `core` at the version of their release, so install them from the same release. Payments and the DDD set stay separate opt-ins, described under NestJS.
 
 {% /framework %}
 
@@ -151,6 +152,12 @@ Then configure the shared module once, in the application module.
 A service that takes payments adds the transaction family and the provider integrations.
 
 {% snippet file="install/install.sh" region="install-payments" /%}
+
+### DDD building blocks
+
+A service whose use cases go through aggregates and domain events adds the DDD set.
+
+{% snippet file="install/install.sh" region="install-ddd" /%}
 
 {% callout type="warning" title="Server-side packages and plain Node" %}
 The Node-side packages are currently published as ES modules with a CommonJS manifest, so `require()` and `import()` from a plain Node or NestJS project fail with `SyntaxError: Unexpected token 'export'` until the packaging is fixed. Bundler-based builds such as the Angular CLI are unaffected.
