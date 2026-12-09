@@ -1,3 +1,13 @@
+## 2.215.0 (2026-12-09)
+
+### 🚀 Features
+
+- **nx:** the starters carry a generated security policy ([#158](https://github.com/emiljuchnikowski/smartsoft001/pull/158))
+
+### ❤️ Thank You
+
+- Emil Juchnikowski
+
 ## 2.214.0 (2026-12-07)
 
 This was a version bump only, there were no code changes.
