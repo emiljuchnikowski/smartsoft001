@@ -26,6 +26,7 @@ import {
   starterReactJestPreset,
   starterReadme,
   starterRunScript,
+  starterSecurityPolicy,
   starterWorkflow,
   stripMonorepoPaths,
   stripRegions,
@@ -656,6 +657,30 @@ describe('starterWorkflow', () => {
   });
 });
 
+describe('starterSecurityPolicy', () => {
+  const policy = starterSecurityPolicy();
+
+  test('is a security policy GitHub recognises', () => {
+    assert.match(policy, /^# Security Policy\n/);
+    assert.match(policy, /^## Reporting a Vulnerability$/m);
+  });
+
+  test('sends reports to private vulnerability reporting, not to public issues', () => {
+    assert.match(policy, /do not open a public issue/i);
+    assert.match(policy, /\]\(\.\.\/\.\.\/security\/advisories\/new\)/);
+  });
+
+  test('names no repository and no address, so that a copy made from the template still points at itself', () => {
+    assert.ok(!policy.includes('github.com'));
+    assert.doesNotMatch(policy, /\S+@\S+\.\S+/);
+  });
+
+  test('supports the latest release only', () => {
+    assert.match(policy, /^## Supported Versions$/m);
+    assert.match(policy, /latest/);
+  });
+});
+
 describe('parseArgs', () => {
   test('reads the version and the target', () => {
     const args = parseArgs(['--version', '2.161.0', '--target', 'out']);
@@ -816,6 +841,7 @@ describe('buildStarter', () => {
   test('writes the starter files', () => {
     assert.match(read('README.md'), /^# smartsoft001 starter/);
     assert.match(read('.github/workflows/ci.yml'), /^name: CI/);
+    assert.equal(read('SECURITY.md'), starterSecurityPolicy());
     assert.match(read('docker-compose.yml'), /context: \./);
     assert.match(read('Dockerfile'), /nx run api:build:production/);
     assert.match(read('run.sh'), /npx nx serve web/);
@@ -941,6 +967,7 @@ describe('buildStarter for the React frontend', () => {
     assert.match(read('run.sh'), /`\.\/run\.sh web` the React frontend/);
     assert.match(read('docker-compose.yml'), /vite\.config\.ts/);
     assert.equal(read('.github/workflows/ci.yml'), starterWorkflow());
+    assert.equal(read('SECURITY.md'), starterSecurityPolicy());
     assert.equal(read('eslint.config.mjs'), starterEslintConfig());
   });
 
