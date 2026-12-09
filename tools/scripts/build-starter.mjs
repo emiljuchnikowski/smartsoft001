@@ -33,8 +33,8 @@
  * - The project ESLint configs extend the monorepo's root config, which
  *   also loads Storybook. The starter gets a root config of its own with the
  *   same rules and nothing it does not install.
- * - A CI workflow, a README written for the starter, a merged `.gitignore`
- *   and a lockfile are added, and the result is committed on `main` so that
+ * - A CI workflow, a README written for the starter, a security policy, a
+ *   merged `.gitignore` and a lockfile are added, and the result is committed on `main` so that
  *   `verify-starter.mjs` can clone it and the workflow can push it.
  *
  * Usage: node tools/scripts/build-starter.mjs --version <v> --target <dir>
@@ -683,6 +683,48 @@ export function starterWorkflow() {
   ].join('\n');
 }
 
+/**
+ * The security policy of a starter. Every release replaces the whole tree of
+ * the starter repository, so a SECURITY.md added there by hand would be gone
+ * with the next one; it has to be generated. It names no repository and no
+ * address: the link is relative, so a repository made from the template gets
+ * a policy that points at its own advisories.
+ */
+export function starterSecurityPolicy() {
+  return [
+    '# Security Policy',
+    '',
+    '## Reporting a Vulnerability',
+    '',
+    '**Please do not open a public issue for security vulnerabilities.**',
+    '',
+    'Report them privately through GitHub instead:',
+    '',
+    '1. Go to the [Security Advisories](../../security/advisories/new) page of this repository.',
+    '2. Click "Report a vulnerability".',
+    '3. Describe the problem in as much detail as you can.',
+    '',
+    '### What to Include',
+    '',
+    '- A description of the vulnerability',
+    '- Steps to reproduce it',
+    '- The potential impact',
+    '- A suggested fix, if you have one',
+    '',
+    '### What to Expect',
+    '',
+    'Reports are handled on a best-effort basis. They are read and acknowledged as',
+    'soon as possible, and you will be kept informed of progress on a fix. You will',
+    'be credited in the advisory unless you prefer to remain anonymous.',
+    '',
+    '## Supported Versions',
+    '',
+    'Only the latest release on the `main` branch is supported. Fixes are not',
+    'backported.',
+    '',
+  ].join('\n');
+}
+
 /** The README of a starter, written for its frontend. */
 export function starterReadme(version, frontend = 'angular') {
   frontendSpec(frontend);
@@ -1192,6 +1234,7 @@ export function buildStarter({
     path.join(target, 'README.md'),
     starterReadme(version, frontend),
   );
+  fs.writeFileSync(path.join(target, 'SECURITY.md'), starterSecurityPolicy());
   fs.mkdirSync(path.join(target, '.github', 'workflows'), { recursive: true });
   fs.writeFileSync(
     path.join(target, '.github', 'workflows', 'ci.yml'),
