@@ -597,7 +597,7 @@ const { data, totalCount } = await repository.getBySpecification(spec);
 
 ## Errors
 
-Four error classes the domain layer throws and the HTTP layer maps to status codes. Each one carries a `type` property holding its own constructor, which is how a filter recognises it after the class has crossed a package boundary.
+Four error classes the domain layer throws and the HTTP layer maps to status codes. Each one carries a `type` property holding its own constructor, which is how `AppExceptionFilter` recognises it. The filter compares it with the classes of its own copy of this package, so a project keeps every `@smartsoft001/*` package at one version: with a second copy of `domain-core` these errors are answered with 500.
 
 <table>
     <thead>

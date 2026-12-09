@@ -41,9 +41,9 @@ The spec pays the order and takes the recorded event once: a second `pullDomainE
 
 ### Aggregate
 
-| Export                        | Kind           | Description                                                                                                                                                                                        |
-| ----------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AggregateRoot<TId = string>` | Abstract class | Constructor `(id, version = 0)`. `pullDomainEvents()` returns the events recorded since the last call and empties the list; the protected `record(event)` adds one. The repository sets `version`. |
+| Export                        | Kind           | Description                                                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AggregateRoot<TId = string>` | Abstract class | Constructor `(id, version = 0)`. `pullDomainEvents()` returns the events recorded since the last call and empties the list; the protected `record(event)` adds one. `version` is the stored version the repository passes to the constructor when it loads the aggregate; it does not change on save, so a saved instance is loaded again before the next change. |
 
 ### Domain events
 

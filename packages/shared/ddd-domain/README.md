@@ -20,7 +20,7 @@ The registry is static and belongs to one loaded copy of this package, so a proj
 
 | Export                                      | Kind           | Description                                                                                                                       |
 | ------------------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `AggregateRoot<TId>`                        | Abstract class | `id`, `version` (set by the repository), `pullDomainEvents()` and the protected `record(event)`.                                  |
+| `AggregateRoot<TId>`                        | Abstract class | `id`, `version` (the stored version the repository passes in when it loads the aggregate; a saved instance is loaded again before the next change), `pullDomainEvents()` and the protected `record(event)`.                                  |
 | `IDomainEvent<TAggregateId>`                | Interface      | `name`, `aggregateId` and `occurredAt` of a domain event.                                                                         |
 | `DomainEvent(type)`                         | Decorator      | Registers the decorated event class under `type`.                                                                                 |
 | `DomainEventRegistry`                       | Class          | Static `register(type, eventClass)` and `get(type)`. Registering another class under a taken type throws.                         |

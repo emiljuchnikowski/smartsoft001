@@ -113,7 +113,7 @@ A `@Catch()` filter, so it sees every exception. It logs the stack and then answ
 | A `DomainVersionConflictError` | `409 Conflict`              | the error's message     |
 | Anything else                  | `500 Internal Server Error` | `Internal server error` |
 
-The four domain errors are recognised by their `type` property rather than by `instanceof`, which is what keeps the mapping working across package boundaries. Register the filter with `APP_FILTER` as shown above.
+The four domain errors are recognised by their `type` property, which the filter compares with the classes of its own copy of `@smartsoft001/domain-core`. Keep every `@smartsoft001/*` package at one version: with a second copy of `domain-core` in the project these errors are answered with 500. Register the filter with `APP_FILTER` as shown above.
 
 ## Related packages
 
