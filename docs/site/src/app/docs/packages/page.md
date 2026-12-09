@@ -31,13 +31,13 @@ The rest of this page lists the libraries themselves, for a project that wants e
 
 The building blocks the rest of the framework is written against. Nothing here depends on a feature family.
 
-| Package                                     | Purpose                                                                                                                               |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| [`angular`](/docs/packages/angular)         | The Angular UI library: metadata-driven `smart-*` components, plus the services, pipes, directives and form factory behind them.      |
-| [`react`](/docs/packages/react)             | The React UI library: metadata-driven components, plus the provider, hooks and form engine behind them.                               |
-| [`models`](/docs/packages/models)           | Describes an entity once with decorators, and exposes readers so generic code can validate it, render it and trim it per operation.   |
-| [`domain-core`](/docs/packages/domain-core) | The contracts a domain layer is written against: repositories, a unit of work, composable query specifications and two domain errors. |
-| [`utils`](/docs/packages/utils)             | Static helper services with no framework attached: identifiers, Polish document validation, array and object handling, slugs.         |
+| Package                                     | Purpose                                                                                                                                |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| [`angular`](/docs/packages/angular)         | The Angular UI library: metadata-driven `smart-*` components, plus the services, pipes, directives and form factory behind them.       |
+| [`react`](/docs/packages/react)             | The React UI library: metadata-driven components, plus the provider, hooks and form engine behind them.                                |
+| [`models`](/docs/packages/models)           | Describes an entity once with decorators, and exposes readers so generic code can validate it, render it and trim it per operation.    |
+| [`domain-core`](/docs/packages/domain-core) | The contracts a domain layer is written against: repositories, a unit of work, composable query specifications and four domain errors. |
+| [`utils`](/docs/packages/utils)             | Static helper services with no framework attached: identifiers, Polish document validation, array and object handling, slugs.          |
 
 ## Backend
 

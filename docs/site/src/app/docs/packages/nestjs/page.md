@@ -51,7 +51,7 @@ Its spec builds a testing module with a stub `SharedConfig` whose `read` list ho
 
 Registering the filter under the `APP_FILTER` token makes it global without touching the bootstrap file, and lets Nest construct it through the injector.
 
-The spec checks the registration and then the behaviour. It reads the provider metadata back off the module to confirm the binding, then calls `catch` directly with a fake `ArgumentsHost` and a stub response. A `DomainValidationError` produces status 400 and a `DomainForbiddenError` produces 403, and in both cases the body is the error's own message under a `details` key. Calling the filter directly is the point: no HTTP server is started, so the test stays a unit test while still covering the exact mapping a client sees.
+The spec checks the registration and then the behaviour. It reads the provider metadata back off the module to confirm the binding, then calls `catch` directly with a fake `ArgumentsHost` and a stub response. A `DomainValidationError` produces status 400, a `DomainForbiddenError` 403, a `DomainNotFoundError` 404 and a `DomainVersionConflictError` 409, and in every case the body is the error's own message under a `details` key. Calling the filter directly is the point: no HTTP server is started, so the test stays a unit test while still covering the exact mapping a client sees.
 
 ## API
 
@@ -104,18 +104,20 @@ A `createParamDecorator` that returns `req.user`, the object `JwtStrategy.valida
 
 A `@Catch()` filter, so it sees every exception. It logs the stack and then answers with a status and a body of `{ details: message }`.
 
-| Exception                 | Status                      | `details`               |
-| ------------------------- | --------------------------- | ----------------------- |
-| An `HttpException`        | the exception's own status  | the exception's message |
-| A `DomainValidationError` | `400 Bad Request`           | the error's message     |
-| A `DomainForbiddenError`  | `403 Forbidden`             | the error's message     |
-| Anything else             | `500 Internal Server Error` | `Internal server error` |
+| Exception                      | Status                      | `details`               |
+| ------------------------------ | --------------------------- | ----------------------- |
+| An `HttpException`             | the exception's own status  | the exception's message |
+| A `DomainValidationError`      | `400 Bad Request`           | the error's message     |
+| A `DomainForbiddenError`       | `403 Forbidden`             | the error's message     |
+| A `DomainNotFoundError`        | `404 Not Found`             | the error's message     |
+| A `DomainVersionConflictError` | `409 Conflict`              | the error's message     |
+| Anything else                  | `500 Internal Server Error` | `Internal server error` |
 
-The two domain errors are recognised by their `type` property rather than by `instanceof`, which is what keeps the mapping working across package boundaries. Register the filter with `APP_FILTER` as shown above.
+The four domain errors are recognised by their `type` property rather than by `instanceof`, which is what keeps the mapping working across package boundaries. Register the filter with `APP_FILTER` as shown above.
 
 ## Related packages
 
 - [@smartsoft001/users](/docs/packages/users) defines the `IUser` the permission service and the decorator work with.
-- [@smartsoft001/domain-core](/docs/packages/domain-core) raises the two errors the filter translates.
+- [@smartsoft001/domain-core](/docs/packages/domain-core) raises the four errors the filter translates.
 - [@smartsoft001/mongo](/docs/packages/mongo) stores the data the guarded endpoints serve.
 - [Installation](/docs/installation) shows the module wired into a fresh NestJS project.

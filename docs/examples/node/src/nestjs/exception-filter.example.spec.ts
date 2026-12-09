@@ -4,7 +4,9 @@ import { Test, TestingModule } from '@nestjs/testing';
 
 import {
   DomainForbiddenError,
+  DomainNotFoundError,
   DomainValidationError,
+  DomainVersionConflictError,
 } from '@smartsoft001/domain-core';
 import { AppExceptionFilter } from '@smartsoft001/nestjs';
 
@@ -72,6 +74,36 @@ describe('docs-examples-node: ErrorHandlingModule', () => {
     expect(response.status).toHaveBeenCalledWith(HttpStatus.FORBIDDEN);
     expect(response.json).toHaveBeenCalledWith({
       details: 'Context forbidden',
+    });
+  });
+
+  it('should answer a DomainNotFoundError with status 404 and the message', () => {
+    const response = createResponse();
+    const filter = new AppExceptionFilter();
+
+    filter.catch(
+      new DomainNotFoundError('Order not found: o-1'),
+      createHost(response),
+    );
+
+    expect(response.status).toHaveBeenCalledWith(HttpStatus.NOT_FOUND);
+    expect(response.json).toHaveBeenCalledWith({
+      details: 'Order not found: o-1',
+    });
+  });
+
+  it('should answer a DomainVersionConflictError with status 409 and the message', () => {
+    const response = createResponse();
+    const filter = new AppExceptionFilter();
+
+    filter.catch(
+      new DomainVersionConflictError('Order o-1 changed'),
+      createHost(response),
+    );
+
+    expect(response.status).toHaveBeenCalledWith(HttpStatus.CONFLICT);
+    expect(response.json).toHaveBeenCalledWith({
+      details: 'Order o-1 changed',
     });
   });
 });
