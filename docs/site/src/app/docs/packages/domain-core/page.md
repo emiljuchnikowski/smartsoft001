@@ -6,10 +6,10 @@ package: '@smartsoft001/domain-core'
 nextjs:
   metadata:
     title: '@smartsoft001/domain-core'
-    description: 'Storage-agnostic domain contracts: abstract repositories and unit of work, composable specifications, and the two domain errors the HTTP layer maps to status codes.'
+    description: 'Storage-agnostic domain contracts: abstract repositories and unit of work, composable specifications, and the four domain errors the HTTP layer maps to status codes.'
 ---
 
-Holds the contracts a domain layer is written against: repositories, a unit of work, composable query specifications and two domain errors. {% .lead %}
+Holds the contracts a domain layer is written against: repositories, a unit of work, composable query specifications and four domain errors. {% .lead %}
 
 ---
 
@@ -27,7 +27,7 @@ This is the layer that lets a domain be written without naming a database. The t
 
 Queries travel as specifications. A specification is an object with one readonly `criteria` property, and the three composing classes build nested criteria out of simpler ones: `MergeSpecification` shallow-merges them into a single object, `OrSpecification` wraps them in `$or` and `AndSpecification` in `$and`. Business rules stay expressible as values that can be named, reused and passed around, instead of being spelled out as query fragments at every call site.
 
-The two errors close the loop back to the transport. `DomainValidationError` and `DomainForbiddenError` each carry a `type` property that points at their own constructor, and the exception filter in [`@smartsoft001/nestjs`](/docs/packages/nestjs) branches on that property, answering 400 for the first and 403 for the second with the error message under a `details` key. A domain function throws in domain vocabulary and the HTTP status follows, without the domain importing anything from the web layer.
+The four errors close the loop back to the transport. `DomainValidationError`, `DomainForbiddenError`, `DomainNotFoundError` and `DomainVersionConflictError` each carry a `type` property that points at their own constructor, and the exception filter in [`@smartsoft001/nestjs`](/docs/packages/nestjs) branches on that property, answering 400, 403, 404 and 409 respectively, with the error message under a `details` key. A domain function throws in domain vocabulary and the HTTP status follows, without the domain importing anything from the web layer.
 
 ## Usage
 
@@ -72,10 +72,12 @@ The methods of `IItemRepository` divide into writes, reads and a stream. Writes:
 
 ### Errors
 
-| Export                       | Kind  | Description                                                                                                   |
-| ---------------------------- | ----- | ------------------------------------------------------------------------------------------------------------- |
-| `DomainValidationError(msg)` | Class | An `Error` for input a rule rejects. Its `type` is the constructor, which the NestJS filter maps to HTTP 400. |
-| `DomainForbiddenError(msg)`  | Class | An `Error` for an action a user may not perform. Its `type` maps to HTTP 403.                                 |
+| Export                            | Kind  | Description                                                                                                              |
+| --------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------ |
+| `DomainValidationError(msg)`      | Class | An `Error` for input a rule rejects. Its `type` is the constructor, which the NestJS filter maps to HTTP 400.            |
+| `DomainForbiddenError(msg)`       | Class | An `Error` for an action a user may not perform. Its `type` maps to HTTP 403.                                            |
+| `DomainNotFoundError(msg)`        | Class | An `Error` for something a use case was asked to work on that does not exist. Its `type` maps to HTTP 404.               |
+| `DomainVersionConflictError(msg)` | Class | An `Error` for a save refused because someone else saved the aggregate after it was loaded. Its `type` maps to HTTP 409. |
 
 ### Interfaces
 
@@ -93,6 +95,6 @@ The methods of `IItemRepository` divide into writes, reads and a stream. Writes:
 
 - [`@smartsoft001/mongo`](/docs/packages/mongo) implements all three repository contracts against MongoDB and binds them to these tokens.
 - [`@smartsoft001/utils`](/docs/packages/utils) evaluates a flat specification in memory and converts one to SQL.
-- [`@smartsoft001/nestjs`](/docs/packages/nestjs) maps the two domain errors to HTTP status codes.
+- [`@smartsoft001/nestjs`](/docs/packages/nestjs) maps the four domain errors to HTTP status codes.
 - [`@smartsoft001/models`](/docs/packages/models) decorates the entities that implement `IEntity`.
 - [`@smartsoft001/users`](/docs/packages/users) defines the `IUser` every repository write takes.

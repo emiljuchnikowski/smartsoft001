@@ -597,7 +597,7 @@ const { data, totalCount } = await repository.getBySpecification(spec);
 
 ## Errors
 
-Two error classes the domain layer throws and the HTTP layer maps to status codes. Each one carries a `type` property holding its own constructor, which is how a filter recognises it after the class has crossed a package boundary.
+Four error classes the domain layer throws and the HTTP layer maps to status codes. Each one carries a `type` property holding its own constructor, which is how a filter recognises it after the class has crossed a package boundary.
 
 <table>
     <thead>
@@ -613,6 +613,14 @@ Two error classes the domain layer throws and the HTTP layer maps to status code
     <tr>
         <td>DomainForbiddenError</td>
         <td>The acting user is not allowed to perform the operation. The same filter answers 403.</td>
+    </tr>
+    <tr>
+        <td>DomainNotFoundError</td>
+        <td>The thing a use case was asked to work on does not exist. The same filter answers 404.</td>
+    </tr>
+    <tr>
+        <td>DomainVersionConflictError</td>
+        <td>Someone else saved the aggregate after it was loaded, so the save was refused. The same filter answers 409.</td>
     </tr>
 </table>
 
