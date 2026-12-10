@@ -7,16 +7,12 @@
   "targets": {
     "build": {
       "executor": "@nx/js:tsc",
-      "outputs": [
-        "{options.outputPath}"
-      ],
+      "outputs": ["{options.outputPath}"],
       "options": {
         "outputPath": "dist/packages/shared/ddd-messaging-rabbitmq",
         "main": "packages/shared/ddd-messaging-rabbitmq/src/index.ts",
         "tsConfig": "packages/shared/ddd-messaging-rabbitmq/tsconfig.lib.json",
-        "assets": [
-          "packages/shared/ddd-messaging-rabbitmq/*.md"
-        ]
+        "assets": ["packages/shared/ddd-messaging-rabbitmq/*.md"]
       }
     },
     "nx-release-publish": {
@@ -26,10 +22,7 @@
     },
     "lint": {
       "options": {
-        "args": [
-          "\"**/*.{ts,tsx,js,jsx}\"",
-          "package.json"
-        ],
+        "args": ["\"**/*.{ts,tsx,js,jsx}\"", "package.json"],
         "command": "eslint"
       }
     }
