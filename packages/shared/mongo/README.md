@@ -208,7 +208,7 @@ Methods:
 
 ### MongoUnitOfWork
 
-Implements `IUnitOfWork`. Inject it through the `IUnitOfWork` token.
+Implements `IUnitOfWork`. Inject it through the `IUnitOfWork` token. It connects a new client for every `scope()`; a service whose stores share one client, such as the messaging of `@smartsoft001/ddd-messaging-mongo`, uses `MongoClientUnitOfWork` from that package instead.
 
 Methods:
 

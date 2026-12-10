@@ -10,6 +10,13 @@ export interface IMongoTransaction extends ITransaction {
   session: ClientSession;
 }
 
+/**
+ * A unit of work on one MongoDB transaction that connects a new client for
+ * every `scope()` and closes it afterwards. A service that already holds one
+ * client for its stores, such as the messaging of
+ * `@smartsoft001/ddd-messaging-mongo`, uses `MongoClientUnitOfWork` from that
+ * package instead, so that every command does not open a connection.
+ */
 @Injectable()
 export class MongoUnitOfWork extends IUnitOfWork {
   constructor(private config: MongoConfig) {
