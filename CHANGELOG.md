@@ -1,3 +1,13 @@
+## 2.219.0 (2026-12-10)
+
+### 🚀 Features
+
+- **shared:** add @smartsoft001/ddd-domain, ddd-stack and the 404/409 domain errors ([#167](https://github.com/emiljuchnikowski/smartsoft001/pull/167))
+
+### ❤️ Thank You
+
+- Emil Juchnikowski
+
 ## 2.218.0 (2026-12-09)
 
 This was a version bump only, there were no code changes.

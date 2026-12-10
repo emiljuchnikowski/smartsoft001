@@ -1,6 +1,6 @@
 {
   "name": "@smartsoft001/auth-shell-app-services",
-  "version": "2.218.0",
+  "version": "2.219.0",
   "type": "commonjs",
   "main": "./src/index.js",
   "typings": "./src/index.d.ts",
@@ -22,8 +22,8 @@
   "peerDependencies": {
     "@nestjs/common": "^12.5.1",
     "@nestjs/core": "^12.5.1",
-    "@smartsoft001/auth-domain": "2.218.0",
-    "@smartsoft001/utils": "2.218.0",
+    "@smartsoft001/auth-domain": "2.219.0",
+    "@smartsoft001/utils": "2.219.0",
     "express": "^5.2.1"
   }
 }

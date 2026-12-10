@@ -3,10 +3,10 @@
   "type": "commonjs",
   "dependencies": {
     "rxjs": "^7.8.1",
-    "@smartsoft001/models": "2.218.0",
-    "@smartsoft001/users": "2.218.0"
+    "@smartsoft001/models": "2.219.0",
+    "@smartsoft001/users": "2.219.0"
   },
-  "version": "2.218.0",
+  "version": "2.219.0",
   "description": "Storage-agnostic domain contracts: abstract repositories and unit of work, composable specifications, and the four domain errors the HTTP layer maps to status codes.",
   "publishConfig": {
     "access": "public"
