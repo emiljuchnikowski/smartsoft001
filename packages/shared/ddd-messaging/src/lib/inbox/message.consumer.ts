@@ -208,12 +208,22 @@ export class MessageConsumer
       return undefined;
     }
     if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-      throw new UnreadableEnvelopeError(
-        `the value is ${Array.isArray(value) ? 'an array' : String(value)}, not an object`,
-      );
+      // Only the kind: the dead letter carries the value itself, and a long
+      // one twice could make it larger than the broker takes.
+      const kind =
+        value === null
+          ? 'null'
+          : Array.isArray(value)
+            ? 'an array'
+            : `a ${typeof value}`;
+      throw new UnreadableEnvelopeError(`the value is ${kind}, not an object`);
     }
     const envelope = value as MessageEnvelope;
     const event = deserializeDomainEvent(envelope);
+    // Without an id the inbox would take every next one for a duplicate.
+    if (event && (typeof envelope.id !== 'string' || envelope.id === '')) {
+      throw new UnreadableEnvelopeError('the envelope has no id');
+    }
 
     return event && { id: envelope.id, type: envelope.type, payload: event };
   }

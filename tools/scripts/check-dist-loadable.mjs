@@ -37,6 +37,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { undeclaredRequires } from './lib/declared-requires.mjs';
+import { optionalPeerSpecs } from './lib/optional-peers.mjs';
 import {
   builtPackages,
   missingBuilds,
@@ -106,7 +107,14 @@ function optionalPeersOf(entry) {
 
   return Object.entries(manifest.peerDependenciesMeta ?? {})
     .filter(([, meta]) => meta?.optional)
-    .map(([name]) => ({ name, range: manifest.peerDependencies?.[name] }));
+    .map(([name]) => name);
+}
+
+/** The manifest of `name` as this repository installs it, or `undefined`. */
+function installedManifest(name) {
+  const manifest = path.join(repoRoot, 'node_modules', name, 'package.json');
+
+  return fs.existsSync(manifest) ? readJson(manifest) : undefined;
 }
 
 /**
@@ -225,16 +233,15 @@ function main() {
   const optionalPeers = new Map(
     packages.map((entry) => [entry.name, optionalPeersOf(entry)]),
   );
-  // One spec per optional peer, the range of the first package that names it.
-  const peerSpecs = new Map();
-
-  for (const peers of optionalPeers.values()) {
-    for (const { name, range } of peers) {
-      if (!peerSpecs.has(name)) {
-        peerSpecs.set(name, range ? `${name}@${range}` : name);
-      }
-    }
-  }
+  // Those with an install script pinned to the lockfile (lib/optional-peers.mjs).
+  const peerSpecs = withOptionalPeers
+    ? optionalPeerSpecs(
+        packages.map((entry) =>
+          readJson(path.join(entry.distRoot, 'package.json')),
+        ),
+        installedManifest,
+      )
+    : new Map();
 
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), 'dist-loadable-'));
   const tarballs = path.join(workspace, 'tarballs');
@@ -263,15 +270,19 @@ function main() {
         // the npm token.
         '--ignore-scripts',
         ...packTarballs(packages, tarballs).values(),
-        ...(withOptionalPeers ? peerSpecs.values() : []),
+        ...[...peerSpecs.values()].map(({ spec }) => spec),
       ],
       { cwd: workspace, stdio: 'pipe' },
     );
 
     // Only the install scripts of the optional peers, which the job of the
     // broker tests needs: the Kafka client builds its native binding there.
-    if (withOptionalPeers && peerSpecs.size) {
-      execFileSync('npm', ['rebuild', ...peerSpecs.keys()], {
+    const withInstallScripts = [...peerSpecs]
+      .filter(([, { installScript }]) => installScript)
+      .map(([name]) => name);
+
+    if (withInstallScripts.length) {
+      execFileSync('npm', ['rebuild', ...withInstallScripts], {
         cwd: workspace,
         stdio: 'pipe',
       });
@@ -308,7 +319,7 @@ function main() {
         ? undefined
         : optionalPeers
             .get(entry.name)
-            .find(({ name }) => missingModule(error, name));
+            .find((name) => missingModule(error, name));
       const known = KNOWN_BROKEN.get(entry.name);
 
       if (missingPeer) {
@@ -329,7 +340,7 @@ function main() {
 
       console.log(
         `${verdict} ${entry.name} (${entry.mode})` +
-          (missingPeer ? `: needs ${missingPeer.name}, not installed` : ''),
+          (missingPeer ? `: needs ${missingPeer}, not installed` : ''),
       );
 
       // The broker job also loads the test helpers, with their own peers.

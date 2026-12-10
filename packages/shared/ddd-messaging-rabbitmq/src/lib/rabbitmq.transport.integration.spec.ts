@@ -178,6 +178,49 @@ describeOnRabbitMq(
       expect(first).toEqual(['m-0']);
     });
 
+    it('sends what a running handler publishes while the transport closes, and leaves no connection open', async () => {
+      let running = false;
+      let deadLetter: Promise<void> | undefined;
+      await transport.subscribe({
+        topics: [topic],
+        groupId,
+        onMessage: async () => {
+          running = true;
+          await sleep(300);
+          // As the consumer does when it sends a message to its dead letters.
+          deadLetter = transport.publish(`${topic}.dlq`, [
+            weighed('p1', 'dead-0'),
+          ]);
+          await deadLetter;
+        },
+      });
+      await transport.publish(topic, [weighed('p1', 'm-0')]);
+      await waitFor(() => running);
+      await transport.close();
+
+      await expect(deadLetter).resolves.toBeUndefined();
+      // The management API lists a connection after its next statistics
+      // round, about 5 s.
+      await sleep(6000);
+      expect(await closeRabbitMqConnections(brokerUrl, connectionName)).toBe(0);
+    });
+
+    it('refuses to send or subscribe once it is closed, instead of connecting again', async () => {
+      await transport.publish(topic, [weighed('p1', 'm-0')]);
+      await transport.close();
+
+      await expect(
+        transport.publish(topic, [weighed('p1', 'm-1')]),
+      ).rejects.toThrow('The RabbitMQ transport is closed');
+      await expect(
+        transport.subscribe({
+          topics: [topic],
+          groupId,
+          onMessage: async () => undefined,
+        }),
+      ).rejects.toThrow('The RabbitMQ transport is closed');
+    });
+
     it('lets only one of two consumers of a group read, so a key keeps its order', async () => {
       const first: ReceivedMessage[] = [];
       const second: ReceivedMessage[] = [];

@@ -8,7 +8,7 @@ npm install @smartsoft001/ddd-messaging @smartsoft001/ddd-domain @smartsoft001/d
 
 ## What it is
 
-`DddMessagingModule.forRoot` replaces the publisher of `EventBus` from `@nestjs/cqrs`. Every command runs in a unit of work; the events its aggregate records are written to the outbox in the same transaction, so an event of a saved change is never lost. A relay sends the outbox to the broker in order per aggregate. A consumer reads the subscribed topics, runs each `@OnMessage` handler in a unit of work together with an inbox entry, and retries a failing handler before it sends the message to `<topic>.dlq`. A mapper per topic reads messages of a foreign format.
+`DddMessagingModule.forRoot` replaces the publisher of `EventBus` from `@nestjs/cqrs`. Every command runs in a unit of work; the events its aggregate records are written to the outbox in the same transaction, so an event of a saved change is never lost. A relay sends the outbox to the broker in order per aggregate. A consumer reads the subscribed topics, runs each `@OnMessage` handler in a unit of work together with an inbox entry, and retries a failing handler before it sends the message to `<topic>.dlq`. A mapper per topic reads messages of a foreign format. Command handlers have to be singletons: the application refuses to start with a request-scoped one, whose save and events could not commit together.
 
 The stores and the transport are ports. `@smartsoft001/ddd-messaging-mongo` stores the outbox, inbox and lease in MongoDB; `@smartsoft001/ddd-messaging-kafka` and `@smartsoft001/ddd-messaging-rabbitmq` are the brokers. `InMemoryStoresModule` and `InMemoryTransportModule` keep tests without a database and a broker.
 

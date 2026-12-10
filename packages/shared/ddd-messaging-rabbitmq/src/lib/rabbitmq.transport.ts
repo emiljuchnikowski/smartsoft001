@@ -56,6 +56,9 @@ interface Consumer {
 /** How long `close` waits for the handlers that are running. */
 const CLOSE_WAIT_MS = 5000;
 
+/** What `publish` and `subscribe` of a closed transport reject with. */
+const closedError = () => new Error('The RabbitMQ transport is closed');
+
 /** Runs `step`; a channel or connection that is gone already fails it. */
 const quietly = async (step: () => Promise<unknown>): Promise<void> => {
   try {
@@ -100,7 +103,9 @@ const toHeaders = (headers: Record<string, unknown> | undefined) =>
  *
  * `close` stops consuming, waits for the handlers that are running (5 s at
  * most) and closes their channels before the connection, so the broker has
- * their acknowledgements and does not deliver those messages again.
+ * their acknowledgements and does not deliver those messages again. What
+ * those handlers send meanwhile goes out on the same connection. A closed
+ * transport neither sends nor subscribes any more.
  */
 export class RabbitMqTransport extends IMessageTransport {
   private readonly logger = new Logger(RabbitMqTransport.name);
@@ -115,6 +120,7 @@ export class RabbitMqTransport extends IMessageTransport {
   private live?: ChannelModel;
   private publishing?: Promise<Publisher>;
   private sending: Promise<unknown> = Promise.resolve();
+  private closed = false;
 
   constructor(private readonly options: RabbitMqTransportOptions) {
     super();
@@ -126,12 +132,16 @@ export class RabbitMqTransport extends IMessageTransport {
    * charged to the messages of the call that caused it.
    */
   publish(topic: string, messages: TransportMessage[]): Promise<void> {
+    if (this.closed) return Promise.reject(closedError());
+
     const sent = this.sending.then(() => this.send(topic, messages));
     this.sending = sent.catch(() => undefined);
     return sent;
   }
 
   async subscribe(subscription: TransportSubscription): Promise<void> {
+    if (this.closed) throw closedError();
+
     this.subscriptions.push(subscription);
     try {
       await this.connected();
@@ -149,17 +159,15 @@ export class RabbitMqTransport extends IMessageTransport {
   }
 
   async close(): Promise<void> {
-    const connecting = this.connection;
     const consumers = [...this.consumers.values()];
-    this.connection = undefined;
-    this.publishing = undefined;
-    this.live = undefined;
     this.subscriptions.length = 0;
     this.consumers.clear();
     for (const retry of this.retries.values()) clearTimeout(retry);
     this.retries.clear();
 
-    // No new deliveries; the handlers that are running finish and settle.
+    // No new deliveries; the handlers that are running finish and settle,
+    // and what they send meanwhile (their dead letters) goes out on this
+    // connection, so none is left open behind the transport.
     await Promise.all(
       consumers.map(({ channel, consumerTag }) =>
         quietly(() => channel.cancel(consumerTag)),
@@ -173,6 +181,13 @@ export class RabbitMqTransport extends IMessageTransport {
         `RabbitMQ handlers still running after ${CLOSE_WAIT_MS} ms; closing without waiting for them`,
       );
     }
+
+    this.closed = true;
+    const connecting = this.connection;
+    this.connection = undefined;
+    this.publishing = undefined;
+    this.live = undefined;
+
     // The broker confirms a channel close after every earlier frame of that
     // channel, the acknowledgements included.
     await Promise.all(

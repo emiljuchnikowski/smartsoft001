@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Scope } from '@nestjs/common';
 import { DiscoveryModule } from '@nestjs/core';
 import {
   CommandBus,
@@ -107,6 +107,60 @@ describe('ddd-messaging: CommandTransactionWrapper', () => {
 
     expect(handler.seen).toHaveLength(2);
     expect(result).toBe('label-p1-2');
+  });
+
+  it('runs a handler that a factory provides inside a unit of work', async () => {
+    const factoryUnitOfWork = new RecordingUnitOfWork();
+    const factoryRef = await Test.createTestingModule({
+      imports: [CqrsModule.forRoot(), DiscoveryModule],
+      providers: [
+        {
+          provide: LabelParcelCommandHandler,
+          useFactory: () => new LabelParcelCommandHandler(),
+        },
+        CommandTransactionWrapper,
+        { provide: IUnitOfWork, useValue: factoryUnitOfWork },
+      ],
+    }).compile();
+    await factoryRef.init();
+
+    try {
+      await factoryRef
+        .get(CommandBus, { strict: false })
+        .execute(new LabelParcelCommand('p1'));
+
+      expect(factoryUnitOfWork.scopes).toBe(1);
+      expect(factoryRef.get(LabelParcelCommandHandler).seen).toEqual([
+        factoryUnitOfWork.transaction,
+      ]);
+    } finally {
+      await factoryRef.close();
+    }
+  });
+
+  it('refuses to start with a command handler that is not a singleton', async () => {
+    // The command bus resolves a new instance of such a handler for every
+    // command, so no wrapped instance would ever run.
+    const requestRef = await Test.createTestingModule({
+      imports: [CqrsModule.forRoot(), DiscoveryModule],
+      providers: [
+        {
+          provide: LabelParcelCommandHandler,
+          useClass: LabelParcelCommandHandler,
+          scope: Scope.REQUEST,
+        },
+        CommandTransactionWrapper,
+        { provide: IUnitOfWork, useValue: new RecordingUnitOfWork() },
+      ],
+    }).compile();
+
+    try {
+      await expect(requestRef.init()).rejects.toThrow(
+        /LabelParcelCommandHandler is not a singleton/,
+      );
+    } finally {
+      await requestRef.close();
+    }
   });
 
   it('leaves classes without @CommandHandler alone', async () => {

@@ -526,6 +526,53 @@ describe('ddd-messaging: MessageConsumer', () => {
     },
   );
 
+  it('names only the kind of a value that is not an object, however long it is', async () => {
+    await start();
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+    await consumer.handle({
+      topic: 'parcels',
+      key: 'p1',
+      value: JSON.stringify('x'.repeat(10000)),
+      headers: { id: 'm-1' },
+    });
+
+    expect(transport.published('parcels.dlq')[0].headers['error']).toBe(
+      'the value is a string, not an object',
+    );
+  });
+
+  it('puts an envelope of a known event without an id on the dead letter topic as an envelope', async () => {
+    await start();
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    // Without an id the inbox would take every next one for a duplicate.
+    const message: ReceivedMessage = {
+      topic: 'parcels',
+      key: 'p1',
+      value: JSON.stringify({
+        ...serializeDomainEvent(
+          new ParcelDeliveredEvent('p1', 'van-3'),
+          'parcels',
+        ),
+        id: undefined,
+      }),
+      headers: {},
+    };
+
+    await consumer.handle(message);
+    await consumer.handle(message);
+
+    expect(moduleRef.get(CloseParcelOnParcelDelivered).calls).toBe(0);
+    expect(
+      transport
+        .published('parcels.dlq')
+        .map(({ headers }) => [headers['handler'], headers['error']]),
+    ).toEqual([
+      ['envelope', 'the envelope has no id'],
+      ['envelope', 'the envelope has no id'],
+    ]);
+  });
+
   it('rejects when the dead letter topic cannot be written, so the transport delivers again', async () => {
     await start(new NoDeadLetterTransport(0));
     moduleRef.get(CloseParcelOnParcelDelivered).failing = true;
