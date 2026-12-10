@@ -17,10 +17,6 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.package.outputs.version }}
-    # The release secrets are secrets of the `release` environment, not of the
-    # repository. The environment admits only main, so a workflow pushed on
-    # any other branch, or a job without this line, cannot read them.
-    environment: release
     steps:
       # A publish run releases main, not the commit that triggered it. The
       # concurrency group serialises the runs, so by the time a queued run
