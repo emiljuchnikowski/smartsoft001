@@ -70,3 +70,62 @@ jobs:
       # the suites compile the sources, never the artefact. Load what the build
       # produced, the way a consumer would.
       - run: npm run verify:dist
+
+  # The tests on real brokers, and the load of the broker packages together
+  # with their clients. The Kafka client takes its native binding (librdkafka)
+  # from its install script, and this job is the only place where that script
+  # runs: every other install stays at --ignore-scripts, and the release never
+  # runs a third-party script next to the npm token. So this job holds no
+  # secret and only reads the repository. NX_NO_CLOUD, because the Nx Cloud
+  # token in nx.json may write to the shared cache, and nothing built next to
+  # a third-party script may land there (hence --skip-nx-cache as well).
+  # cached-deps runs without its cache, so the binding never reaches the
+  # dependency cache that other jobs restore.
+  brokers:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      NX_NO_CLOUD: 'true'
+      KAFKA_BROKERS: localhost:9092
+      RABBITMQ_URL: amqp://guest:guest@localhost:5672
+    # The same brokers as the docker-compose.yml of the framework sandbox.
+    services:
+      kafka:
+        image: apache/kafka:4.4.0
+        ports:
+          - 9092:9092
+        options: >-
+          --health-cmd "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"
+          --health-interval 5s
+          --health-timeout 10s
+          --health-retries 24
+          --health-start-period 10s
+      rabbitmq:
+        image: rabbitmq:4.3.8-management
+        ports:
+          - 5672:5672
+          - 15672:15672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s
+          --health-timeout 10s
+          --health-retries 24
+          --health-start-period 10s
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Load dependencies, without the cache
+        uses: ./.github/actions/cached-deps
+        with:
+          caching: 'false'
+          node-version: '26.14.0'
+      - name: Build the native binding of the Kafka client
+        run: npm rebuild @confluentinc/kafka-javascript
+      # Without KAFKA_BROKERS or RABBITMQ_URL these suites skip themselves, so
+      # a run that found no test must fail here instead of passing quietly.
+      - run: npx nx run-many -t test -p ddd-messaging ddd-messaging-mongo ddd-messaging-kafka ddd-messaging-rabbitmq --skip-nx-cache --passWithNoTests=false
+      - run: npx nx run-many -t build --skip-nx-cache
+      - run: npm run verify:dist -- --with-optional-peers
