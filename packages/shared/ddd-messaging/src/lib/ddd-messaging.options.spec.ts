@@ -14,4 +14,22 @@ describe('ddd-messaging: defaultTopicFor', () => {
       );
     },
   );
+
+  it.each([
+    ' .OrderPaid',
+    'Orders/x.Paid',
+    'Orders.OrderPaid',
+    '1orders.OrderPaid',
+    'order_items.ItemAdded',
+  ])('refuses %p, whose prefix is not a module name', (type) => {
+    expect(() => defaultTopicFor(type)).toThrow('is not a module name');
+  });
+
+  it.each([
+    ['orders.OrderPaid', 'orders'],
+    ['order-items.ItemAdded', 'order-items'],
+    ['payments2.PaymentReceived', 'payments2'],
+  ])('gives %p the topic %p', (type, topic) => {
+    expect(defaultTopicFor(type)).toBe(topic);
+  });
 });

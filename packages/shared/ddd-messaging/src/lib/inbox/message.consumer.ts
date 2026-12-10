@@ -42,13 +42,19 @@ interface ReadMessage {
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** A message on a topic without a mapper whose JSON value is not an object. */
+class UnreadableEnvelopeError extends Error {}
+
 /**
  * Reads the subscribed topics. For every message it runs each `@OnMessage`
  * handler of the message's class once: in a unit of work, after an inbox
  * entry that makes a repeated delivery a no-op. A handler that keeps
  * failing goes to `<topic>.dlq`, and so does at once a message the mapper
- * of its topic cannot read. A message no mapper or registered type gives a
- * class to is skipped. Then the message goes on to the `@EventsHandler`
+ * of its topic cannot read (header `handler: 'mapper'`) or, on a topic
+ * without a mapper, a value that is not an event envelope object (header
+ * `handler: 'envelope'`). A message its mapper leaves out is skipped
+ * quietly; one no registered type gives a class to is skipped with a
+ * warning. Then the message goes on to the `@EventsHandler`
  * handlers and sagas of the EventBus, without a guarantee. The transport
  * takes the message as handled only when this resolves.
  *
@@ -146,10 +152,21 @@ export class MessageConsumer
       read = this.read(message);
     } catch (error) {
       // Reading the same message again cannot succeed, so it is not retried.
-      await this.deadLetter(message, 'mapper', error, 1);
+      const reader =
+        error instanceof UnreadableEnvelopeError ? 'envelope' : 'mapper';
+      const reason = error instanceof Error ? error.message : String(error);
+      const id = message.headers['id'] ?? message.key;
+      this.logger.error(
+        reader === 'mapper'
+          ? `The mapper of "${message.topic}" could not read message ${id}: ${reason}; sent to ${message.topic}.dlq`
+          : `Message ${id} on "${message.topic}" is not an event envelope: ${reason}; sent to ${message.topic}.dlq`,
+      );
+      await this.sendToDeadLetter(message, reader, reason, 1);
       return;
     }
     if (!read) {
+      // A mapper that gives nothing leaves the message out on purpose.
+      if (this.options.mappers?.[message.topic]) return;
       this.logger.warn(
         `Skipped a message on "${message.topic}" that no mapper or registered type gives a class to (type: ${message.headers['type'] ?? 'none'})`,
       );
@@ -184,12 +201,18 @@ export class MessageConsumer
       );
     }
 
-    let envelope: MessageEnvelope;
+    let value: unknown;
     try {
-      envelope = JSON.parse(message.value);
+      value = JSON.parse(message.value);
     } catch {
       return undefined;
     }
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+      throw new UnreadableEnvelopeError(
+        `the value is ${Array.isArray(value) ? 'an array' : String(value)}, not an object`,
+      );
+    }
+    const envelope = value as MessageEnvelope;
     const event = deserializeDomainEvent(envelope);
 
     return event && { id: envelope.id, type: envelope.type, payload: event };
@@ -247,6 +270,17 @@ export class MessageConsumer
       `Handler ${handlerId} gave up on message ${message.headers['id'] ?? message.key} after ${attempts} attempts: ${reason}`,
     );
 
+    await this.sendToDeadLetter(message, handlerId, reason, attempts);
+  }
+
+  // Throws when the dead letter topic cannot be written: the transport then
+  // delivers the message again.
+  private async sendToDeadLetter(
+    message: ReceivedMessage,
+    handlerId: string,
+    reason: string,
+    attempts: number,
+  ): Promise<void> {
     await this.transport.publish(`${message.topic}.dlq`, [
       {
         key: message.key,

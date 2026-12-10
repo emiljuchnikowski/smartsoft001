@@ -211,6 +211,8 @@ describe('ddd-messaging: MessageConsumer', () => {
             JSON.parse(message.value),
           ),
         }),
+        // A mapper that leaves every message out, like a payment that is not completed.
+        'billing.ignored': () => undefined,
         // A mapper that reads the id from a field the sender does not send.
         'billing.renamed': (message) => ({
           id: JSON.parse(message.value).downloadId,
@@ -458,6 +460,71 @@ describe('ddd-messaging: MessageConsumer', () => {
       }),
     ]);
   });
+
+  it('skips a message its mapper leaves out without a warning', async () => {
+    await start();
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+
+    await consumer.handle({
+      topic: 'billing.ignored',
+      key: 'inv-1',
+      value: '{}',
+      headers: {},
+    });
+
+    expect(warn).not.toHaveBeenCalled();
+    expect(transport.published('billing.ignored.dlq')).toEqual([]);
+  });
+
+  it('logs one line with the topic and its dead letter topic when a mapper cannot read a message', async () => {
+    await start();
+    const error = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+
+    await consumer.handle({
+      topic: 'billing.downloaded',
+      key: 'inv-7',
+      value: 'not json',
+      headers: { id: 'billing-41' },
+    });
+
+    expect(error).toHaveBeenCalledTimes(1);
+    const line = String(error.mock.calls[0][0]);
+    expect(line).toContain('"billing.downloaded"');
+    expect(line).toContain('billing.downloaded.dlq');
+    expect(line).not.toContain('attempts');
+  });
+
+  it.each(['null', '42', '"text"', '[]', 'true'])(
+    'puts an envelope that is not an object (%s) on the dead letter topic as an envelope',
+    async (value) => {
+      await start();
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+      await consumer.handle({
+        topic: 'parcels',
+        key: 'p1',
+        value,
+        headers: { id: 'm-1' },
+      });
+
+      expect(transport.published('parcels.dlq')).toEqual([
+        {
+          key: 'p1',
+          value,
+          headers: {
+            id: 'm-1',
+            handler: 'envelope',
+            error: expect.stringMatching(/./),
+            attempts: '1',
+          },
+        },
+      ]);
+    },
+  );
 
   it('rejects when the dead letter topic cannot be written, so the transport delivers again', async () => {
     await start(new NoDeadLetterTransport(0));

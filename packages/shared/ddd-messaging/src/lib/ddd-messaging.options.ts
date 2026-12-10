@@ -48,12 +48,28 @@ export interface DddMessagingOptions {
 /** Injection token of the `DddMessagingOptions` that `DddMessagingModule.forRoot` was given. */
 export const DDD_MESSAGING_OPTIONS = Symbol('DDD_MESSAGING_OPTIONS');
 
-/** The topic of an event type: its module, the text before the first dot. */
+const MODULE_NAME = /^[a-z][a-z0-9-]*$/;
+
+/**
+ * The topic of an event type: its module, the text before the first dot.
+ * The module has to be a module name (lowercase letters, digits and hyphens,
+ * starting with a letter), so every broker accepts it as a topic. The
+ * publisher calls this when the command writes the event to the outbox, so a
+ * refused type fails the command before anything is committed.
+ *
+ * @throws `Error` when the type has no module prefix or the prefix is not a
+ * module name.
+ */
 export function defaultTopicFor(type: string): string {
   const prefix = type.split('.', 1)[0];
   if (!type.includes('.') || prefix === '') {
     throw new Error(
       `Event type "${type}" has no module prefix, so it has no topic: name it <module>.<Aggregate><Fact> or set topicFor`,
+    );
+  }
+  if (!MODULE_NAME.test(prefix)) {
+    throw new Error(
+      `Event type "${type}" starts with "${prefix}", which is not a module name (lowercase letters, digits and hyphens, starting with a letter): name it <module>.<Aggregate><Fact> or set topicFor`,
     );
   }
 
