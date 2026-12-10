@@ -1,12 +1,12 @@
 {
   "name": "@smartsoft001/ddd-stack",
-  "version": "2.219.0",
+  "version": "2.220.0",
   "publishConfig": {
     "access": "public"
   },
   "description": "The domain-driven design building blocks of @smartsoft001 at one version: the aggregate root, domain events and repository ports.",
   "license": "MIT",
   "dependencies": {
-    "@smartsoft001/ddd-domain": "2.219.0"
+    "@smartsoft001/ddd-domain": "2.220.0"
   }
 }

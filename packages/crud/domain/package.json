@@ -1,6 +1,6 @@
 {
   "name": "@smartsoft001/crud-domain",
-  "version": "2.219.0",
+  "version": "2.220.0",
   "type": "commonjs",
   "main": "./src/index.js",
   "typings": "./src/index.d.ts",
