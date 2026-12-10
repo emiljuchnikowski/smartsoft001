@@ -57,15 +57,15 @@ The commands on this page are the ones the smoke test runs, and it starts from a
 
 Each package is published on its own, but a project rarely wants one of them. A few meta packages group the rest by what a project actually is, and pin one version of each library they bring, so the whole set stays consistent.
 
-| Package                        | For                                             | Brings                                                                                                                |
-| ------------------------------ | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `@smartsoft001/core`           | Any project                                     | The model decorators, the domain contracts, the helpers and the shared DTOs. No UI framework, no server, no database. |
-| `@smartsoft001/angular-stack`  | An Angular application                          | `core`, the Angular UI library and the Angular CRUD screens.                                                          |
-| `@smartsoft001/react-stack`    | A React application                             | `core`, the React UI library and the React CRUD screens.                                                              |
-| `@smartsoft001/nestjs-stack`   | A NestJS service                                | `core`, the module helpers, MongoDB access and the CRUD and auth shells.                                              |
-| `@smartsoft001/full-stack`     | An Angular frontend plus a NestJS backend       | `core` and both of those runtime stacks, so such a project installs the whole framework with one command.             |
-| `@smartsoft001/payments-stack` | A service that takes payments                   | The transaction family and the PayPal, PayU, Paynow and Revolut integrations.                                         |
-| `@smartsoft001/ddd-stack`      | A service built on aggregates and domain events | The DDD building blocks: the aggregate root, domain events and repository ports.                                      |
+| Package                        | For                                             | Brings                                                                                                                                                  |
+| ------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@smartsoft001/core`           | Any project                                     | The model decorators, the domain contracts, the helpers and the shared DTOs. No UI framework, no server, no database.                                   |
+| `@smartsoft001/angular-stack`  | An Angular application                          | `core`, the Angular UI library and the Angular CRUD screens.                                                                                            |
+| `@smartsoft001/react-stack`    | A React application                             | `core`, the React UI library and the React CRUD screens.                                                                                                |
+| `@smartsoft001/nestjs-stack`   | A NestJS service                                | `core`, the module helpers, MongoDB access and the CRUD and auth shells.                                                                                |
+| `@smartsoft001/full-stack`     | An Angular frontend plus a NestJS backend       | `core` and both of those runtime stacks, so such a project installs the whole framework with one command.                                               |
+| `@smartsoft001/payments-stack` | A service that takes payments                   | The transaction family and the PayPal, PayU, Paynow and Revolut integrations.                                                                           |
+| `@smartsoft001/ddd-stack`      | A service built on aggregates and domain events | The DDD building blocks: the aggregate root, domain events and repository ports, and the outbox, inbox and consumer that carry events through a broker. |
 
 The split follows what a project runs on rather than where the code sits: the React frontend has its own stack next to the Angular one, and `core` is the same for both.
 
