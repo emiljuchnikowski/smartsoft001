@@ -8,7 +8,7 @@ nextjs:
     description: What the smartsoft001 framework is, which packages it publishes and how they are layered.
 ---
 
-smartsoft001 is an Nx monorepo that publishes 30 `@smartsoft001/*` libraries, and seven meta packages that install them in sets: the models, UI components and backend building blocks shared by Angular, React and NestJS projects. {% .lead %}
+smartsoft001 is an Nx monorepo that publishes 31 `@smartsoft001/*` libraries, and seven meta packages that install them in sets: the models, UI components and backend building blocks shared by Angular, React and NestJS projects. {% .lead %}
 
 ---
 
@@ -22,7 +22,7 @@ The repository also ships Claude Code plugins, `smart-core` with `smart-angular`
 
 | Family       | Packages                                                                                                                   | What it covers                                                                                                                                                                                             |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Shared       | `angular`, `react`, `models`, `domain-core`, `ddd-domain`, `ddd-messaging`, `utils`                                        | UI components built on Tailwind for Angular and for React, model decorators and metadata readers, repository patterns and `IEntity`, the aggregate root and domain events for DDD, and validation helpers. |
+| Shared       | `angular`, `react`, `models`, `domain-core`, `ddd-domain`, `ddd-messaging`, `ddd-messaging-mongo`, `utils`                 | UI components built on Tailwind for Angular and for React, model decorators and metadata readers, repository patterns and `IEntity`, the aggregate root and domain events for DDD, and validation helpers. |
 | Backend      | `nestjs`, `mongo`, `users`                                                                                                 | The NestJS `SharedModule`, the JWT strategy and permission service, MongoDB access and the user entity definitions.                                                                                        |
 | Payments     | `paypal`, `payu`, `paynow`, `revolut`                                                                                      | Payment provider integrations behind one shape of service.                                                                                                                                                 |
 | Integrations | `fb`, `google`                                                                                                             | Facebook and Google clients.                                                                                                                                                                               |

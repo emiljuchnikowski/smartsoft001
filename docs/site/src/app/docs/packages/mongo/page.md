@@ -97,12 +97,12 @@ Every write takes the acting `IUser` from [@smartsoft001/users](/docs/packages/u
 
 `MongoAttachmentRepository`, `MongoUnitOfWork`, the `IMongoTransaction` interface and the `getMongoUrl` helper are all exported from the package entry point, so they can be imported by name as well as reached through the tokens `forRoot` registers.
 
-| Export                      | Normally reached as                    | What it is                                                                                           |
-| --------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `MongoAttachmentRepository` | inject `IAttachmentRepository`         | File storage on GridFS: `upload`, `getInfo`, `getStream` and `delete`, bucket named by `collection`. |
-| `MongoUnitOfWork`           | inject `IUnitOfWork`                   | `scope(definition)` runs the callback inside a MongoDB transaction, committing or aborting it.       |
-| `IMongoTransaction`         | the value handed to a `scope` callback | An `ITransaction` with the driver's `session`, used by the calls that get the transaction.           |
-| `getMongoUrl(config)`       | imported by name                       | Builds the connection string the repositories connect with.                                          |
+| Export                      | Normally reached as                    | What it is                                                                                                                                                                                                                                                                     |
+| --------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `MongoAttachmentRepository` | inject `IAttachmentRepository`         | File storage on GridFS: `upload`, `getInfo`, `getStream` and `delete`, bucket named by `collection`.                                                                                                                                                                           |
+| `MongoUnitOfWork`           | inject `IUnitOfWork`                   | `scope(definition)` runs the callback inside a MongoDB transaction, committing or aborting it. It connects a new client for every call; a service whose stores share one client uses `MongoClientUnitOfWork` from [`ddd-messaging-mongo`](/docs/packages/ddd-messaging-mongo). |
+| `IMongoTransaction`         | the value handed to a `scope` callback | An `ITransaction` with the driver's `session`, used by the calls that get the transaction.                                                                                                                                                                                     |
+| `getMongoUrl(config)`       | imported by name                       | Builds the connection string the repositories connect with.                                                                                                                                                                                                                    |
 
 The change feed payload types `ItemChangedData`, `IItemCreateData`, `IItemUpdateData` and `IItemDeleteData` come out of the same entry point, which is what a subscriber to `changesByCriteria` needs to narrow an event by its `type`.
 

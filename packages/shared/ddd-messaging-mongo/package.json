@@ -1,0 +1,42 @@
+{
+  "name": "@smartsoft001/ddd-messaging-mongo",
+  "type": "commonjs",
+  "version": "2.219.0",
+  "description": "MongoDB stores for @smartsoft001/ddd-messaging: the outbox, the inbox and the relay lease on one shared client, a unit of work on that client, and a replica set for tests.",
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "main": "./src/index.js",
+  "typings": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./testing": {
+      "types": "./src/testing.d.ts",
+      "default": "./src/testing.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "testing": [
+        "./src/testing.d.ts"
+      ]
+    }
+  },
+  "peerDependencies": {
+    "@nestjs/common": "^12.5.1",
+    "@smartsoft001/ddd-messaging": "2.219.0",
+    "@smartsoft001/domain-core": "2.219.0",
+    "mongodb": "^7.9.0",
+    "mongodb-memory-server-core": "^11.4.0"
+  },
+  "peerDependenciesMeta": {
+    "mongodb-memory-server-core": {
+      "optional": true
+    }
+  }
+}

@@ -47,6 +47,8 @@
       ],
       "@smartsoft001/ddd-domain": ["packages/shared/ddd-domain/src/index.ts"],
       "@smartsoft001/ddd-messaging": ["packages/shared/ddd-messaging/src/index.ts"],
+      "@smartsoft001/ddd-messaging-mongo": ["packages/shared/ddd-messaging-mongo/src/index.ts"],
+      "@smartsoft001/ddd-messaging-mongo/testing": ["packages/shared/ddd-messaging-mongo/src/testing.ts"],
       "@smartsoft001/domain-core": ["packages/shared/domain-core/src/index.ts"],
       "@smartsoft001/fb": ["packages/shared/fb/src/index.ts"],
       "@smartsoft001/google": ["packages/shared/google/src/index.ts"],
