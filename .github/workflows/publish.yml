@@ -30,8 +30,12 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+      # Third-party actions in this job are pinned to the commit of a release,
+      # not to a branch or tag: the job holds the release secrets, and a moved
+      # tag would run other code here (GHSA-69fq-xp46-6x23). Change a SHA and
+      # its version comment together.
       - name: run trivy vulnerability scanner in repo mode
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: 'fs'
           ignore-unfixed: true
@@ -76,12 +80,17 @@ jobs:
         run: npx nx release changelog ${{ steps.package.outputs.version }} --git-commit-args="--no-verify"
         env:
           NX_CLOUD_DISTRIBUTED_EXECUTION: false
-      - name: Set NPM token
-        run: echo //registry.npmjs.org/:_authToken="${NPM_TOKEN}" > .npmrc
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # The npm token never touches the disk. This user config sits outside the
+      # checkout and holds only a reference that npm expands from the
+      # environment. Only the two steps that log in to npm (Check login,
+      # Publish to NPM) get NPM_TOKEN and point npm at the file.
+      - name: Write the npm config for publishing
+        run: echo "//registry.npmjs.org/:_authToken=\${NPM_TOKEN}" > "$RUNNER_TEMP/npm-publish.npmrc"
       - name: Check login
         run: npm whoami
+        env:
+          NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/npm-publish.npmrc
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
       # The version bump reruns the full build as its preVersionCommand, so this
       # is the last moment the artefacts can be checked before they reach npm.
       - name: Check the built packages can be loaded
@@ -97,6 +106,8 @@ jobs:
         run: npx nx run-many -t nx-release-publish
         env:
           NX_CLOUD_DISTRIBUTED_EXECUTION: false
+          NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/npm-publish.npmrc
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
       # The packages are on npm at this version now, so the version is burnt
       # whatever happens next. Push the tag on its own, before the branch: a tag
       # push is never rejected as non-fast-forward, and the next run reads the
@@ -134,7 +145,7 @@ jobs:
             echo "::warning::main moved and the release commit does not rebase cleanly; the write-back will be rejected. The tag is already pushed, so the next release is unaffected."
           fi
       - name: Commit
-        uses: stefanzweifel/git-auto-commit-action@v7
+        uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7.3.1
         with:
           commit_message: 'build(github): publish ${{ steps.package.outputs.version }} [skip ci]'
           push_options: '--follow-tags --no-verify'
@@ -143,7 +154,7 @@ jobs:
 
       - name: Create Release
         id: create_release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           tag_name: v${{ steps.package.outputs.version }}
           name: Release ${{ steps.package.outputs.version }}
