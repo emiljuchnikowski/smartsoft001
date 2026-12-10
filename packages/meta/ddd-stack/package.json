@@ -9,6 +9,7 @@
   "dependencies": {
     "@smartsoft001/ddd-domain": "2.219.0",
     "@smartsoft001/ddd-messaging": "2.219.0",
-    "@smartsoft001/ddd-messaging-mongo": "2.219.0"
+    "@smartsoft001/ddd-messaging-mongo": "2.219.0",
+    "@smartsoft001/ddd-messaging-rabbitmq": "2.219.0"
   }
 }
