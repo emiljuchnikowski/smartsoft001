@@ -42,7 +42,7 @@
     "@nx/web": "24.1.1",
     "@nx/webpack": "24.1.1",
     "@schematics/angular": "22.2.7",
-    "@storybook/angular": "10.6.7",
+    "@storybook/angular": "11.0.3",
     "@storybook/react": "10.6.7",
     "@storybook/react-vite": "10.6.7",
     "@swc-node/register": "1.12.1",
