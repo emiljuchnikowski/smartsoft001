@@ -8,7 +8,7 @@ nextjs:
     description: Every @smartsoft001 package, grouped by family, with one line on what each one does and a link to its reference page.
 ---
 
-The framework publishes 32 `@smartsoft001/*` packages, installed one at a time. This page lists all of them by family, so you can find the one you need and jump to its reference page. {% .lead %}
+The framework publishes 33 `@smartsoft001/*` packages, installed one at a time. This page lists all of them by family, so you can find the one you need and jump to its reference page. {% .lead %}
 
 ---
 
@@ -41,6 +41,7 @@ The building blocks the rest of the framework is written against. Nothing here d
 | [`ddd-domain`](/docs/packages/ddd-domain)                         | Base classes for domain-driven design: an aggregate root that records domain events, a registry of event types and the ports that load and save an aggregate. |
 | [`ddd-messaging`](/docs/packages/ddd-messaging)                   | Domain events through a broker for NestJS: a transactional outbox, a relay, an inbox that handles each message once per handler, and dead-letter topics.      |
 | [`ddd-messaging-mongo`](/docs/packages/ddd-messaging-mongo)       | MongoDB stores for `ddd-messaging`: the outbox, the inbox and the relay lease on one shared client, and a replica set for tests.                              |
+| [`ddd-messaging-kafka`](/docs/packages/ddd-messaging-kafka)       | Kafka as the broker of `ddd-messaging`: an idempotent producer and consumer groups that commit a message only after its handler finished.                     |
 | [`ddd-messaging-rabbitmq`](/docs/packages/ddd-messaging-rabbitmq) | RabbitMQ as the broker of `ddd-messaging`: a durable queue per group, broker confirms, recovery after a lost connection and dead-letter queues.               |
 | [`utils`](/docs/packages/utils)                                   | Static helper services with no framework attached: identifiers, Polish document validation, array and object handling, slugs.                                 |
 

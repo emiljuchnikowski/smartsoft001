@@ -47,6 +47,8 @@
       ],
       "@smartsoft001/ddd-domain": ["packages/shared/ddd-domain/src/index.ts"],
       "@smartsoft001/ddd-messaging": ["packages/shared/ddd-messaging/src/index.ts"],
+      "@smartsoft001/ddd-messaging-kafka": ["packages/shared/ddd-messaging-kafka/src/index.ts"],
+      "@smartsoft001/ddd-messaging-kafka/testing": ["packages/shared/ddd-messaging-kafka/src/testing.ts"],
       "@smartsoft001/ddd-messaging-mongo": ["packages/shared/ddd-messaging-mongo/src/index.ts"],
       "@smartsoft001/ddd-messaging-mongo/testing": ["packages/shared/ddd-messaging-mongo/src/testing.ts"],
       "@smartsoft001/ddd-messaging-rabbitmq": ["packages/shared/ddd-messaging-rabbitmq/src/index.ts"],
