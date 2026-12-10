@@ -3,7 +3,9 @@ import { Test, TestingModule } from '@nestjs/testing';
 
 import {
   DomainForbiddenError,
+  DomainNotFoundError,
   DomainValidationError,
+  DomainVersionConflictError,
 } from '@smartsoft001/domain-core';
 
 import { AppExceptionFilter } from './exception.filter';
@@ -103,6 +105,68 @@ describe('shared-nestjs: ExceptionFilter', () => {
     );
     expect(mockResponse.json).toHaveBeenCalledWith({
       details: 'Internal server error',
+    });
+  });
+
+  describe('not found and version conflict', () => {
+    function createResponse() {
+      return {
+        status: jest.fn().mockReturnThis(),
+        json: jest.fn(),
+        send: jest.fn(),
+      };
+    }
+
+    function createHost(response: ReturnType<typeof createResponse>) {
+      return {
+        switchToHttp: jest.fn().mockReturnValue({
+          getResponse: () => response,
+        }),
+      } as unknown as ArgumentsHost;
+    }
+
+    it.each([
+      [DomainNotFoundError, HttpStatus.NOT_FOUND],
+      [DomainVersionConflictError, HttpStatus.CONFLICT],
+    ])('should answer %p with %d and its message', (type, status) => {
+      const mockResponse = createResponse();
+
+      appExceptionFilter.catch(
+        { type, message: 'Order o-1' },
+        createHost(mockResponse),
+      );
+
+      expect(mockResponse.status).toHaveBeenCalledWith(status);
+      expect(mockResponse.json).toHaveBeenCalledWith({ details: 'Order o-1' });
+    });
+
+    it('should answer an instance of a subclass of DomainNotFoundError with 404', () => {
+      class OrderNotFoundError extends DomainNotFoundError {}
+      const mockResponse = createResponse();
+
+      appExceptionFilter.catch(
+        new OrderNotFoundError('Order not found: o-1'),
+        createHost(mockResponse),
+      );
+
+      expect(mockResponse.status).toHaveBeenCalledWith(HttpStatus.NOT_FOUND);
+      expect(mockResponse.json).toHaveBeenCalledWith({
+        details: 'Order not found: o-1',
+      });
+    });
+
+    it('should answer an instance of DomainVersionConflictError with 409', () => {
+      const mockResponse = createResponse();
+
+      appExceptionFilter.catch(
+        new DomainVersionConflictError('Order o-1 changed'),
+        createHost(mockResponse),
+      );
+
+      expect(mockResponse.status).toHaveBeenCalledWith(HttpStatus.CONFLICT);
+      expect(mockResponse.json).toHaveBeenCalledWith({
+        details: 'Order o-1 changed',
+      });
     });
   });
 });

@@ -45,6 +45,7 @@
       "@smartsoft001/crud-shell-react": [
         "packages/crud/shell/react/src/index.ts"
       ],
+      "@smartsoft001/ddd-domain": ["packages/shared/ddd-domain/src/index.ts"],
       "@smartsoft001/domain-core": ["packages/shared/domain-core/src/index.ts"],
       "@smartsoft001/fb": ["packages/shared/fb/src/index.ts"],
       "@smartsoft001/google": ["packages/shared/google/src/index.ts"],

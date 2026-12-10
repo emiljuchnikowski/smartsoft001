@@ -31,6 +31,7 @@ packages/
     react/        - Shared React components, provider, services, form engine
     nestjs/       - NestJS utilities
     domain-core/  - Base repository patterns
+    ddd-domain/   - DDD base classes: aggregate root, domain events, repository ports
     models/       - Data model decorators
     users/        - User entity definitions
     utils/        - NIP, PESEL, zip-code, password hashing

@@ -314,6 +314,8 @@ The filter intercepts all exceptions and processes them as follows:
 - For `HttpException`, it uses the original HTTP status and message.
 - For `DomainValidationError`, it sets a 400 (Bad Request) status.
 - For `DomainForbiddenError`, it sets a 403 (Forbidden) status.
+- For `DomainNotFoundError`, it sets a 404 (Not Found) status.
+- For `DomainVersionConflictError`, it sets a 409 (Conflict) status.
 - For all other exceptions, it sets a 500 (Internal Server Error) status.
 
 ### Logging

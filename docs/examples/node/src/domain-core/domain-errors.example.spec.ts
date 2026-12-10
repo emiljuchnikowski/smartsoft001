@@ -1,10 +1,17 @@
 import {
   DomainForbiddenError,
+  DomainNotFoundError,
   DomainValidationError,
+  DomainVersionConflictError,
 } from '@smartsoft001/domain-core';
 import { IUser } from '@smartsoft001/users';
 
-import { assertOwner, assertPositive } from './domain-errors.example';
+import {
+  assertFound,
+  assertOwner,
+  assertPositive,
+  assertVersion,
+} from './domain-errors.example';
 
 const owner: IUser = { username: 'owner@example.com', permissions: [] };
 
@@ -50,5 +57,35 @@ describe('docs-examples-node: domain errors', () => {
 
     expect(error).toBeInstanceOf(DomainForbiddenError);
     expect(error.type).toBe(DomainForbiddenError);
+  });
+
+  it('should return an order that was found', () => {
+    const order = { id: 'o-1' };
+
+    expect(assertFound(order, 'o-1')).toBe(order);
+  });
+
+  it('should throw a not found error for a missing order', () => {
+    const error = catchError(() =>
+      assertFound(undefined, 'o-1'),
+    ) as DomainNotFoundError;
+
+    expect(error).toBeInstanceOf(DomainNotFoundError);
+    expect(error.type).toBe(DomainNotFoundError);
+  });
+
+  it('should accept the version the order was loaded at', () => {
+    const error = catchError(() => assertVersion(2, 2));
+
+    expect(error).toBeUndefined();
+  });
+
+  it('should throw a version conflict error when the order changed', () => {
+    const error = catchError(() => assertVersion(2, 3));
+
+    expect(error).toBeInstanceOf(DomainVersionConflictError);
+    expect((error as DomainVersionConflictError).message).toBe(
+      'Order changed: expected version 2, found 3',
+    );
   });
 });

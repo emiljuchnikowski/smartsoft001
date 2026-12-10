@@ -21,6 +21,8 @@
       "@smartsoft001/crud-shell-dtos",
       "@smartsoft001/crud-shell-nestjs",
       "@smartsoft001/crud-shell-react",
+      "@smartsoft001/ddd-domain",
+      "@smartsoft001/ddd-stack",
       "@smartsoft001/domain-core",
       "@smartsoft001/fb",
       "@smartsoft001/full-stack",

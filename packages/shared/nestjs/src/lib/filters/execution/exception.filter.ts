@@ -9,7 +9,9 @@ import {
 
 import {
   DomainForbiddenError,
+  DomainNotFoundError,
   DomainValidationError,
+  DomainVersionConflictError,
 } from '@smartsoft001/domain-core';
 
 /**
@@ -20,6 +22,8 @@ import {
  * @throws {HttpException} If the exception is an instance of HttpException.
  * @throws {DomainValidationError} If the exception is of type DomainValidationError.
  * @throws {DomainForbiddenError} If the exception is of type DomainForbiddenError.
+ * @throws {DomainNotFoundError} If the exception is of type DomainNotFoundError (answered with 404).
+ * @throws {DomainVersionConflictError} If the exception is of type DomainVersionConflictError (answered with 409).
  *
  * @example
  * ```ts
@@ -61,6 +65,12 @@ export class AppExceptionFilter implements ExceptionFilter {
       message = exception['message'];
     } else if (exception['type'] === DomainForbiddenError) {
       status = HttpStatus.FORBIDDEN;
+      message = exception['message'];
+    } else if (exception['type'] === DomainNotFoundError) {
+      status = HttpStatus.NOT_FOUND;
+      message = exception['message'];
+    } else if (exception['type'] === DomainVersionConflictError) {
+      status = HttpStatus.CONFLICT;
       message = exception['message'];
     } else {
       status = HttpStatus.INTERNAL_SERVER_ERROR;
