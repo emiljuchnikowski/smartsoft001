@@ -1,7 +1,7 @@
 {
   "name": "@smartsoft001/ddd-messaging-rabbitmq",
   "type": "commonjs",
-  "version": "2.219.0",
+  "version": "2.220.0",
   "description": "RabbitMQ as the broker of @smartsoft001/ddd-messaging: a transport on amqplib with a durable queue per group, broker confirms, recovery after a lost connection, dead-letter queues and a close that lets running handlers finish.",
   "license": "MIT",
   "publishConfig": {
@@ -29,7 +29,7 @@
   },
   "peerDependencies": {
     "@nestjs/common": "^12.5.1",
-    "@smartsoft001/ddd-messaging": "2.219.0",
+    "@smartsoft001/ddd-messaging": "2.220.0",
     "amqplib": "^2.4.3"
   },
   "peerDependenciesMeta": {

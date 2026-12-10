@@ -1,7 +1,7 @@
 {
   "name": "@smartsoft001/ddd-messaging-kafka",
   "type": "commonjs",
-  "version": "2.219.0",
+  "version": "2.220.0",
   "description": "Kafka as the broker of @smartsoft001/ddd-messaging: a transport on @confluentinc/kafka-javascript with an idempotent producer and consumer groups that commit a message only after its handler finished.",
   "license": "MIT",
   "publishConfig": {
@@ -30,7 +30,7 @@
   "peerDependencies": {
     "@confluentinc/kafka-javascript": "^1.11.1",
     "@nestjs/common": "^12.5.1",
-    "@smartsoft001/ddd-messaging": "2.219.0"
+    "@smartsoft001/ddd-messaging": "2.220.0"
   },
   "peerDependenciesMeta": {
     "@confluentinc/kafka-javascript": {
