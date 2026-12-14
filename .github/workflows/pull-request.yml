@@ -90,7 +90,7 @@ jobs:
       NX_NO_CLOUD: 'true'
       KAFKA_BROKERS: localhost:9092
       RABBITMQ_URL: amqp://guest:guest@localhost:5672
-    # The same brokers as the docker-compose.yml of the framework sandbox.
+    # The same brokers as the local steps in CONTRIBUTING.md.
     services:
       kafka:
         image: apache/kafka:4.4.0
