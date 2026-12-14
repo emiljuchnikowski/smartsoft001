@@ -14,6 +14,13 @@ One client serves the stores and the unit of work. `MongoClientUnitOfWork` runs 
 
 Sent outbox entries and processed inbox entries are removed after seven days by TTL indexes (`outboxTtlSeconds`, `inboxTtlSeconds`).
 
+The TTLs are set on the indexes at the first start, and MongoDB keeps them: a later start with another `outboxTtlSeconds` or `inboxTtlSeconds` fails with `IndexOptionsConflict`. To change a TTL, change the index first, as a user whose role grants `collMod`, such as `dbAdmin` (`readWrite` does not), and then start the service with the new value. For one day:
+
+```js
+db.runCommand({ collMod: 'outbox', index: { name: 'sent_expiry', expireAfterSeconds: 86400 } });
+db.runCommand({ collMod: 'inbox', index: { name: 'processed_expiry', expireAfterSeconds: 86400 } });
+```
+
 `startMongoReplSet()` from `@smartsoft001/ddd-messaging-mongo/testing` starts a one-node replica set in memory for tests. It needs `mongodb-memory-server-core`, an optional peer dependency the project installs for its tests.
 
 ## API

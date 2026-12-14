@@ -11,8 +11,8 @@ const files = (...texts) =>
  * A package that requires a module its manifest does not declare loads in
  * this repository, where the module is hoisted from another package, and
  * fails in a consumer's project, where nothing brought it. `tslib` did that
- * to a package of PR 1: verify:dist could not see it, because every tarball
- * was installed into one tree.
+ * to `@smartsoft001/ddd-domain` before its first release: verify:dist could
+ * not see it, because every tarball was installed into one tree.
  */
 describe('undeclaredRequires: the built code requires only what its manifest declares', () => {
   it('should report tslib when the manifest does not declare it', () => {

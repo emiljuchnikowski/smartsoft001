@@ -25,6 +25,9 @@
         "args": ["\"**/*.{ts,tsx,js,jsx}\"", "package.json"],
         "command": "eslint"
       }
+    },
+    "test": {
+      "inputs": ["...", { "env": "RABBITMQ_URL" }]
     }
   }
 }

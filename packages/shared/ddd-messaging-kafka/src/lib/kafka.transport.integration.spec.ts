@@ -41,7 +41,10 @@ describeOnKafka(
       topic = `parcels-${suffix}`;
       groupId = `parcels-test-${suffix}`;
       await createKafkaTopics(brokers, [topic]);
-      transport = new KafkaTransport({ brokers, clientId: 'sandbox-test' });
+      transport = new KafkaTransport({
+        brokers,
+        clientId: 'ddd-messaging-kafka-test',
+      });
     });
 
     afterEach(async () => {
@@ -117,7 +120,10 @@ describeOnKafka(
       await transport.close();
 
       const second: string[] = [];
-      transport = new KafkaTransport({ brokers, clientId: 'sandbox-test' });
+      transport = new KafkaTransport({
+        brokers,
+        clientId: 'ddd-messaging-kafka-test',
+      });
       await transport.subscribe({
         topics: [topic],
         groupId,
@@ -138,7 +144,7 @@ describeOnKafka(
       const received: string[] = [];
       const latest = new KafkaTransport({
         brokers,
-        clientId: 'sandbox-test',
+        clientId: 'ddd-messaging-kafka-test',
         fromBeginning: false,
       });
       try {

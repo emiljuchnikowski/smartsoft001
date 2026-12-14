@@ -28,9 +28,16 @@ export interface DddMessagingMongoOptions {
   client: MongoClient;
   /** The database that holds the outbox, inbox and lease collections. */
   database: string;
-  /** How long a sent outbox entry is kept. */
+  /**
+   * How long a sent outbox entry is kept. It is set on the TTL index at the
+   * first start: a later start with another value fails with
+   * `IndexOptionsConflict` until the index is changed with `collMod`.
+   */
   outboxTtlSeconds?: number;
-  /** How long a processed message is remembered by the inbox. */
+  /**
+   * How long a processed message is remembered by the inbox. Like
+   * `outboxTtlSeconds`, it is set on its TTL index at the first start.
+   */
   inboxTtlSeconds?: number;
 }
 

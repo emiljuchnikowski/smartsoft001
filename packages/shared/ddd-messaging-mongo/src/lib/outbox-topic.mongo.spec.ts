@@ -27,14 +27,19 @@ jest.setTimeout(60000);
 const PARCELS = Symbol('PARCELS');
 
 class WeighParcelCommand {
-  constructor(readonly parcelId: string) {}
+  constructor(
+    readonly parcelId: string,
+    readonly eventType: string,
+  ) {}
 }
 
 class ParcelWeighedEvent implements IDomainEvent {
-  readonly name = 'ParcelWeighed';
   readonly occurredAt = new Date();
 
-  constructor(readonly aggregateId: string) {}
+  constructor(
+    readonly aggregateId: string,
+    readonly name: string,
+  ) {}
 }
 
 @CommandHandler(WeighParcelCommand)
@@ -50,7 +55,9 @@ class WeighParcelCommandHandler implements ICommandHandler<WeighParcelCommand> {
       { _id: command.parcelId },
       { session: mongoSessionOf(TransactionContext.current()) },
     );
-    await this.eventBus.publishAll([new ParcelWeighedEvent(command.parcelId)]);
+    await this.eventBus.publishAll([
+      new ParcelWeighedEvent(command.parcelId, command.eventType),
+    ]);
   }
 }
 
@@ -97,12 +104,36 @@ describe('ddd-messaging-mongo: the topic of an event in a MongoDB transaction', 
     await moduleRef.close();
   });
 
+  it('commits the command and its outbox entry for an event of a module', async () => {
+    const commandBus = moduleRef.get(CommandBus, { strict: false });
+
+    await commandBus.execute(
+      new WeighParcelCommand('p1', 'orders.ParcelWeighed'),
+    );
+
+    expect(await db.collection('parcels').countDocuments()).toBe(1);
+    expect(await db.collection('outbox').countDocuments()).toBe(1);
+  });
+
   it('fails the command of an event without a module prefix and keeps nothing', async () => {
     const commandBus = moduleRef.get(CommandBus, { strict: false });
 
     await expect(
-      commandBus.execute(new WeighParcelCommand('p1')),
+      commandBus.execute(new WeighParcelCommand('p1', 'ParcelWeighed')),
     ).rejects.toThrow('Event type "ParcelWeighed" has no module prefix');
+
+    expect(await db.collection('parcels').countDocuments()).toBe(0);
+    expect(await db.collection('outbox').countDocuments()).toBe(0);
+  });
+
+  it('fails the command of an event whose prefix is not a module name and keeps nothing', async () => {
+    const commandBus = moduleRef.get(CommandBus, { strict: false });
+
+    await expect(
+      commandBus.execute(new WeighParcelCommand('p1', 'Orders.ParcelWeighed')),
+    ).rejects.toThrow(
+      'Event type "Orders.ParcelWeighed" starts with "Orders", which is not a module name',
+    );
 
     expect(await db.collection('parcels').countDocuments()).toBe(0);
     expect(await db.collection('outbox').countDocuments()).toBe(0);

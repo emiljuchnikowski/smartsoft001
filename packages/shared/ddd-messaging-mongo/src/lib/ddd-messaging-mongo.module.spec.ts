@@ -82,4 +82,45 @@ describe('ddd-messaging-mongo: DddMessagingMongoModule', () => {
 
     await moduleRef.close();
   });
+
+  it('fails to start with other TTLs than its indexes have, until collMod changes the indexes', async () => {
+    const database = `module-${randomUUID()}`;
+    const start = async (ttlSeconds: number): Promise<void> => {
+      const moduleRef = await Test.createTestingModule({
+        imports: [
+          DddMessagingMongoModule.forRoot({
+            client: mongo.client,
+            database,
+            outboxTtlSeconds: ttlSeconds,
+            inboxTtlSeconds: ttlSeconds,
+          }),
+        ],
+      }).compile();
+
+      try {
+        await moduleRef.init();
+      } finally {
+        await moduleRef.close();
+      }
+    };
+
+    await start(3600);
+
+    await expect(start(7200)).rejects.toMatchObject({
+      codeName: 'IndexOptionsConflict',
+    });
+
+    // The commands the package page and the README give.
+    const db = mongo.client.db(database);
+    await db.command({
+      collMod: 'outbox',
+      index: { name: 'sent_expiry', expireAfterSeconds: 7200 },
+    });
+    await db.command({
+      collMod: 'inbox',
+      index: { name: 'processed_expiry', expireAfterSeconds: 7200 },
+    });
+
+    await expect(start(7200)).resolves.toBeUndefined();
+  });
 });

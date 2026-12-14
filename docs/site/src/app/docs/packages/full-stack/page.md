@@ -23,7 +23,7 @@ npm install @smartsoft001/full-stack
 
 It ships no code of its own, only pinned dependencies. A project that has both halves, which is the usual shape of an application built on this framework, gets everything at one version with one command instead of choosing two stacks and keeping them in step.
 
-Payments stay a separate opt-in. A backend that takes them adds [`@smartsoft001/payments-stack`](/docs/packages/payments-stack) next to this one.
+Payments and the DDD set stay separate opt-ins. A backend that takes payments adds [`@smartsoft001/payments-stack`](/docs/packages/payments-stack) next to this one, and a backend built on aggregates and domain events adds [`@smartsoft001/ddd-stack`](/docs/packages/ddd-stack).
 
 ## Usage
 

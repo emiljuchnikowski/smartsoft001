@@ -113,7 +113,9 @@
       "cache": true,
       "inputs": [
         "{projectRoot}/tools/**/*",
-        "{workspaceRoot}/tools/scripts/*.mjs",
+        "{workspaceRoot}/tools/scripts/**/*.mjs",
+        "{workspaceRoot}/docs/examples/install/install.sh",
+        "{workspaceRoot}/docs/**/jest.config.ts",
         "{workspaceRoot}/tools/tsconfig.strict.json",
         "{workspaceRoot}/tsconfig.base.json",
         "{workspaceRoot}/packages/**/*.ts",
