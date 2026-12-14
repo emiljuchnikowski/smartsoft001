@@ -296,3 +296,29 @@ describe('@smartsoft001/mongo: where the published types live', () => {
     assert.equal(manifest.main, './src/index.js');
   });
 });
+
+/**
+ * A backend installs `@smartsoft001/mongo` (through nestjs-stack) and
+ * `@smartsoft001/ddd-messaging-mongo` (through ddd-stack) on one MongoDB
+ * driver. When their ranges differ, a project on a driver that only one of
+ * them accepts cannot install the other: npm refuses it with a peer conflict.
+ */
+describe('package manifests: one range for the MongoDB driver', () => {
+  it('should ask for the same mongodb range in every package that peers on it', () => {
+    const ranges = Object.fromEntries(
+      publishedPackages()
+        .filter(({ manifest }) => manifest.peerDependencies?.mongodb)
+        .map(({ manifest }) => [
+          manifest.name,
+          manifest.peerDependencies.mongodb,
+        ]),
+    );
+
+    assert.ok(Object.keys(ranges).length >= 2, JSON.stringify(ranges));
+    assert.equal(
+      new Set(Object.values(ranges)).size,
+      1,
+      JSON.stringify(ranges),
+    );
+  });
+});
