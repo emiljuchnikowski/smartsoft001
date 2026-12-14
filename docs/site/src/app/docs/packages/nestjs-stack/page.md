@@ -23,7 +23,7 @@ npm install @smartsoft001/nestjs-stack
 
 It ships no code of its own, only pinned dependencies.
 
-Payment providers are deliberately not here: a service that does not take payments should not install four provider SDKs. They live in [`payments-stack`](/docs/packages/payments-stack).
+Payment providers are deliberately not here: a service that does not take payments should not install four provider SDKs. They live in [`payments-stack`](/docs/packages/payments-stack). The DDD building blocks are not here either: a service built on aggregates and domain events adds [`ddd-stack`](/docs/packages/ddd-stack).
 
 ## Usage
 
