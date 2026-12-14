@@ -21,8 +21,9 @@
  *
  * Every install skips the install scripts of third-party packages: the release
  * runs this check next to the npm token. An optional peer dependency (the
- * client of a broker) is not installed by default, and a package that needs
- * one may fail only with "Cannot find module" naming it. With
+ * client of a broker) is not installed by default: a package on
+ * `NEEDS_OPTIONAL_PEER` may fail only with "Cannot find module" naming its
+ * peer, and every other package has to load (`lib/load-verdicts.mjs`). With
  * `--with-optional-peers`, the job of the broker tests installs them, runs the
  * install scripts of those packages alone (the Kafka client builds its native
  * binding there), loads every package in full and every `/testing` entry.
@@ -37,6 +38,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { undeclaredRequires } from './lib/declared-requires.mjs';
+import { loadVerdict, notPackages } from './lib/load-verdicts.mjs';
 import { optionalPeerSpecs } from './lib/optional-peers.mjs';
 import {
   builtPackages,
@@ -59,6 +61,19 @@ const withOptionalPeers = process.argv.includes('--with-optional-peers');
  * working, so the list cannot quietly go stale.
  */
 const KNOWN_BROKEN = new Map();
+
+/**
+ * Packages that load only with an optional peer, each with that peer: the
+ * broker packages, which leave the client of their broker to the project.
+ * Without `--with-optional-peers` a package on this list may fail only with
+ * "Cannot find module" naming its peer, and the check fails when it loads
+ * without it, so the list cannot quietly go stale. Every other package has to
+ * load without its optional peers.
+ */
+const NEEDS_OPTIONAL_PEER = new Map([
+  ['@smartsoft001/ddd-messaging-kafka', '@confluentinc/kafka-javascript'],
+  ['@smartsoft001/ddd-messaging-rabbitmq', 'amqplib'],
+]);
 
 /**
  * Packages whose built code requires a module their manifest does not
@@ -99,15 +114,6 @@ const KNOWN_UNDECLARED = new Map(
 
 function readJson(absolute) {
   return JSON.parse(fs.readFileSync(absolute, 'utf8'));
-}
-
-/** The peer dependencies a package marks optional, from its built manifest. */
-function optionalPeersOf(entry) {
-  const manifest = readJson(path.join(entry.distRoot, 'package.json'));
-
-  return Object.entries(manifest.peerDependenciesMeta ?? {})
-    .filter(([, meta]) => meta?.optional)
-    .map(([name]) => name);
 }
 
 /** The manifest of `name` as this repository installs it, or `undefined`. */
@@ -228,11 +234,22 @@ function main() {
     process.exit(1);
   }
 
+  const notBuilt = notPackages(
+    NEEDS_OPTIONAL_PEER,
+    packages.map((entry) => entry.name),
+  );
+
+  if (notBuilt.length) {
+    console.error(
+      '\nThese entries of NEEDS_OPTIONAL_PEER are not packages any more. ' +
+        'Remove them from the list:\n  ' +
+        notBuilt.join('\n  '),
+    );
+    process.exit(1);
+  }
+
   checkDeclaredRequires(packages);
 
-  const optionalPeers = new Map(
-    packages.map((entry) => [entry.name, optionalPeersOf(entry)]),
-  );
   // Those with an install script pinned to the lockfile (lib/optional-peers.mjs).
   const peerSpecs = withOptionalPeers
     ? optionalPeerSpecs(
@@ -290,6 +307,7 @@ function main() {
 
     const unexpectedFailures = [];
     const unexpectedPasses = [];
+    const loadsWithoutPeer = [];
     const withoutPeer = [];
 
     let checked = 0;
@@ -314,33 +332,35 @@ function main() {
       checked += 1;
 
       const error = loadError(workspace, expression);
-      // Without its optional peer, a package may fail only for that peer.
-      const missingPeer = withOptionalPeers
-        ? undefined
-        : optionalPeers
-            .get(entry.name)
-            .find((name) => missingModule(error, name));
-      const known = KNOWN_BROKEN.get(entry.name);
+      const { verdict, peer } = loadVerdict({
+        name: entry.name,
+        error,
+        withOptionalPeers,
+        knownBroken: KNOWN_BROKEN,
+        needsOptionalPeer: NEEDS_OPTIONAL_PEER,
+      });
 
-      if (missingPeer) {
+      if (verdict === 'peer') {
         withoutPeer.push(entry.name);
-      } else if (error && !known) {
+      } else if (verdict === 'fail') {
         unexpectedFailures.push(`${entry.name}: ${error}`);
-      } else if (!error && known) {
-        unexpectedPasses.push(`${entry.name} (${known})`);
+      } else if (verdict === 'loads-while-known-broken') {
+        unexpectedPasses.push(
+          `${entry.name} (${KNOWN_BROKEN.get(entry.name)})`,
+        );
+      } else if (verdict === 'loads-without-peer') {
+        loadsWithoutPeer.push(`${entry.name} (${peer})`);
       }
 
-      const verdict = missingPeer
-        ? 'peer '
-        : error
-          ? known
-            ? 'known'
-            : 'FAIL '
-          : 'ok   ';
+      const label =
+        { ok: 'ok   ', peer: 'peer ', known: 'known', fail: 'FAIL ' }[
+          verdict
+        ] ?? 'STALE';
 
       console.log(
-        `${verdict} ${entry.name} (${entry.mode})` +
-          (missingPeer ? `: needs ${missingPeer}, not installed` : ''),
+        `${label} ${entry.name} (${entry.mode})` +
+          (verdict === 'peer' ? `: needs ${peer}, not installed` : '') +
+          (verdict === 'loads-without-peer' ? `: loads without ${peer}` : ''),
       );
 
       // The broker job also loads the test helpers, with their own peers.
@@ -372,6 +392,15 @@ function main() {
         '\nThese packages load now and are still on the known-broken list. ' +
           'Remove them from KNOWN_BROKEN:\n  ' +
           unexpectedPasses.join('\n  '),
+      );
+      process.exit(1);
+    }
+
+    if (loadsWithoutPeer.length) {
+      console.error(
+        '\nThese packages load without their optional peer now. Remove them ' +
+          'from NEEDS_OPTIONAL_PEER:\n  ' +
+          loadsWithoutPeer.join('\n  '),
       );
       process.exit(1);
     }
@@ -421,13 +450,6 @@ function loadError(workspace, expression) {
         ?.trim() ?? String(caught.message)
     );
   }
-}
-
-/** Whether `error` is Node failing to find `name` or a subpath of it. */
-function missingModule(error, name) {
-  const specifier = error?.match(/Cannot find module '([^']+)'/)?.[1];
-
-  return specifier === name || Boolean(specifier?.startsWith(`${name}/`));
 }
 
 /**
