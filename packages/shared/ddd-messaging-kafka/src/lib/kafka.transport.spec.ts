@@ -73,7 +73,7 @@ describe('ddd-messaging-kafka: KafkaTransport', () => {
     mockConsumers.length = 0;
     transport = new KafkaTransport({
       brokers: ['localhost:9092'],
-      clientId: 'sandbox-test',
+      clientId: 'ddd-messaging-kafka-test',
     });
   });
 
