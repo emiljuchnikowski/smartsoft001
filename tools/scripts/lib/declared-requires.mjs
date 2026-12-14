@@ -5,10 +5,17 @@
  * they are all hoisted into one `node_modules`, and `verify:dist` installs all
  * the tarballs into one tree as well. So a package whose built code requires a
  * module its manifest does not declare loads in every check here, and fails in
- * a consumer's project, where nothing else brought that module. A package of
- * PR 1 went that way with `tslib`, which the compiler adds under
- * `importHelpers`. Reading the requires of the built code against the
- * manifest catches it without installing anything.
+ * a consumer's project, where nothing else brought that module.
+ * `@smartsoft001/ddd-domain` went that way with `tslib`, which the compiler
+ * adds under `importHelpers`, until a review caught it before its first
+ * release. Reading the requires of the built code against the manifest
+ * catches it without installing anything.
+ *
+ * It reads only literal `require("…")` calls in the `.js` files it is given,
+ * which is what a CommonJS build emits: the `import` statements and
+ * `import()` calls of an ES module build, such as the Angular libraries, are
+ * not read, and a module listed only in `optionalDependencies` does not count
+ * as declared.
  */
 import { builtinModules } from 'node:module';
 
