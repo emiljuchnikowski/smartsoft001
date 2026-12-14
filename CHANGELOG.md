@@ -1,3 +1,13 @@
+## 2.221.0 (2026-12-14)
+
+### 🚀 Features
+
+- **shared:** add the DDD messaging packages and test them on real brokers ([#170](https://github.com/emiljuchnikowski/smartsoft001/pull/170))
+
+### ❤️ Thank You
+
+- Emil Juchnikowski
+
 ## 2.220.0 (2026-12-10)
 
 This was a version bump only, there were no code changes.
