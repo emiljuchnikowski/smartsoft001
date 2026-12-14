@@ -40,11 +40,11 @@ INSTALL_RETRY_SECONDS="${INSTALL_RETRY_SECONDS:-30}"
 # starts the moment Publish ends. For a minute or so a stack can depend on a
 # version of one of its packages that the registry does not serve yet, and npm
 # fails with ETARGET ("No matching version found"). A package published for the
-# first time can fail with E404 instead: the registry answers a missing
-# package's document with "Cache-Control: public, max-age=300" as well, so a
-# CDN edge that was asked before the publish keeps answering 404 for up to five
-# minutes. Both are the registry catching up, not a broken release, so such an
-# install is tried again; any other failure fails at once.
+# first time can fail with E404 instead: after the first publish of
+# @smartsoft001/ddd-domain, the registry served the new version while it still
+# answered 404 for the package itself for several minutes. Both are the
+# registry catching up, not a broken release, so such an install is tried
+# again; any other failure fails at once.
 npm() {
   if [ "${1:-}" != 'install' ]; then
     command npm "$@"
@@ -193,15 +193,15 @@ install_ddd
 step='install the full stack'
 install_full_stack
 
+step='load the packages the stacks pulled in'
+load_stack_packages
+
 # The stacks are the documented path, but every package is also published on its
 # own and a project is free to install one directly. This second, throwaway
 # project checks that parity: each published package, installed by itself. It
 # deliberately does NOT share the project above, because mixing exact pins from a
 # stack with `latest` for the same library is how a release-window mismatch turns
 # into an unresolvable tree.
-step='load the packages the stacks pulled in'
-load_stack_packages
-
 step='create a second project for the per-package check'
 per_package_workspace="$(mktemp -d)"
 trap 'rm -rf "$workspace" "$per_package_workspace"' EXIT

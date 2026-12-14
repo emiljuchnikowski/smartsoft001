@@ -169,10 +169,9 @@ describe('install.sh: the libraries the stacks pulled in', () => {
 /**
  * A release reaches the registry one package at a time, and the Docs workflow
  * starts the moment Publish ends. A version that is not served yet fails with
- * ETARGET; a package published for the first time can fail with E404, because
- * the registry answers a missing package's document with
- * `Cache-Control: public, max-age=300` too, so a CDN edge asked before the
- * publish keeps answering 404 for up to five minutes.
+ * ETARGET. A package published for the first time can fail with E404: after
+ * the first publish of @smartsoft001/ddd-domain, the registry served the new
+ * version while it still answered 404 for the package for several minutes.
  */
 describe('install.sh: an install the registry does not serve yet', () => {
   const install = 'npm install @smartsoft001/ddd-stack';
@@ -221,7 +220,7 @@ describe('install.sh: an install the registry does not serve yet', () => {
     assert.equal(npm.calls(), 1);
   });
 
-  it('should keep trying for longer than the five minutes the registry keeps a 404', () => {
+  it('should keep trying for more than five minutes before it gives up', () => {
     const run = inInstallScript(
       'echo "$(( (INSTALL_ATTEMPTS - 1) * INSTALL_RETRY_SECONDS ))"',
     );
