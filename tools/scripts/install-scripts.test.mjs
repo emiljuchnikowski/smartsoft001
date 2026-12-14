@@ -59,4 +59,21 @@ describe('install scripts: the Kafka client builds its binding only in the broke
       },
     ]);
   });
+
+  // The job runs a third-party install script after its checkout, so the
+  // checkout does not leave the job's token in .git/config for it to read.
+  it('should not keep the token in the checkout of the brokers job', () => {
+    const workflow = parse(
+      fs.readFileSync(
+        path.join(repoRoot, '.github', 'workflows', 'pull-request.yml'),
+        'utf8',
+      ),
+    );
+    const checkouts = workflow.jobs.brokers.steps.filter((step) =>
+      String(step.uses ?? '').startsWith('actions/checkout@'),
+    );
+
+    assert.equal(checkouts.length, 1);
+    assert.equal(checkouts[0].with?.['persist-credentials'], false);
+  });
 });
