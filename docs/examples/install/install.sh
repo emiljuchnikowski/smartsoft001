@@ -27,9 +27,10 @@ read -ra npm_extra_flags <<<"$NPM_INSTALL_FLAGS"
 step='startup'
 trap 'echo "FAILED: installation smoke test failed during step \"${step}\"" >&2' ERR
 
-# How often, and how far apart, an install that names a version the registry
-# does not serve yet is tried again.
-INSTALL_ATTEMPTS="${INSTALL_ATTEMPTS:-6}"
+# How often, and how far apart, an install that names a package or a version
+# the registry does not serve yet is tried again: twelve attempts 30 s apart
+# keep trying for five and a half minutes.
+INSTALL_ATTEMPTS="${INSTALL_ATTEMPTS:-12}"
 INSTALL_RETRY_SECONDS="${INSTALL_RETRY_SECONDS:-30}"
 
 # Appends NPM_INSTALL_FLAGS to `npm install` so the documented `npm install`
@@ -38,9 +39,12 @@ INSTALL_RETRY_SECONDS="${INSTALL_RETRY_SECONDS:-30}"
 # A release reaches the registry one package at a time, and the Docs workflow
 # starts the moment Publish ends. For a minute or so a stack can depend on a
 # version of one of its packages that the registry does not serve yet, and npm
-# fails with ETARGET ("No matching version found"). That is the registry
-# catching up, not a broken release, so such an install is tried again; any
-# other failure fails at once.
+# fails with ETARGET ("No matching version found"). A package published for the
+# first time can fail with E404 instead: the registry answers a missing
+# package's document with "Cache-Control: public, max-age=300" as well, so a
+# CDN edge that was asked before the publish keeps answering 404 for up to five
+# minutes. Both are the registry catching up, not a broken release, so such an
+# install is tried again; any other failure fails at once.
 npm() {
   if [ "${1:-}" != 'install' ]; then
     command npm "$@"
@@ -58,12 +62,12 @@ npm() {
       return 0
     fi
 
-    if ! grep -q 'ETARGET' "$log" || ((attempt >= INSTALL_ATTEMPTS)); then
+    if ! grep -qE 'ETARGET|E404' "$log" || ((attempt >= INSTALL_ATTEMPTS)); then
       rm -f "$log"
       return 1
     fi
 
-    echo "npm install: a version is not on the registry yet; retrying in ${INSTALL_RETRY_SECONDS}s (attempt ${attempt} of ${INSTALL_ATTEMPTS})" >&2
+    echo "npm install: a package or a version is not on the registry yet; retrying in ${INSTALL_RETRY_SECONDS}s (attempt ${attempt} of ${INSTALL_ATTEMPTS})" >&2
     sleep "$INSTALL_RETRY_SECONDS"
   done
 }
@@ -125,6 +129,19 @@ install_core_only() {
   # #endregion
 }
 
+# A stack is nothing but pinned dependencies, so the check that matters is that
+# installing one brings the libraries it names. The Node libraries are loaded
+# rather than merely resolved, because being installable and being loadable are
+# different claims and only the second one is worth anything to a consumer;
+# `@smartsoft001/ddd-domain` stands for the DDD stack.
+# `@smartsoft001/angular` is resolved instead: it is an Angular library whose
+# entry points are ESM bundles meant for a bundler, and executing one in bare
+# Node would prove nothing. The React libraries are resolved too, with the
+# stylesheets the Installation page tells a React application to import.
+load_stack_packages() {
+  node -e "require('@smartsoft001/utils'); require('@smartsoft001/models'); require('@smartsoft001/nestjs'); require('@smartsoft001/ddd-domain'); require.resolve('@smartsoft001/angular'); require.resolve('@smartsoft001/react'); require.resolve('@smartsoft001/react/styles.css'); require.resolve('@smartsoft001/crud-shell-react/styles.css'); console.log('ok')"
+}
+
 # Fails unless the running Node.js satisfies `^22.12 || >= 26`.
 require_node_version() {
   local version major minor
@@ -141,6 +158,12 @@ require_node_version() {
 
   return 1
 }
+
+# Sourced, as tools/scripts/install-smoke.test.mjs does, the script only
+# defines its functions and settings.
+if [ "${BASH_SOURCE[0]}" != "$0" ]; then
+  return 0
+fi
 
 step='check prerequisites'
 check_prerequisites
@@ -176,16 +199,8 @@ install_full_stack
 # deliberately does NOT share the project above, because mixing exact pins from a
 # stack with `latest` for the same library is how a release-window mismatch turns
 # into an unresolvable tree.
-# A stack is nothing but pinned dependencies, so the check that matters is that
-# installing one brings the libraries it names. The Node libraries are loaded
-# rather than merely resolved, because being installable and being loadable are
-# different claims and only the second one is worth anything to a consumer.
-# `@smartsoft001/angular` is resolved instead: it is an Angular library whose
-# entry points are ESM bundles meant for a bundler, and executing one in bare
-# Node would prove nothing. The React libraries are resolved too, with the
-# stylesheets the Installation page tells a React application to import.
 step='load the packages the stacks pulled in'
-node -e "require('@smartsoft001/utils'); require('@smartsoft001/models'); require('@smartsoft001/nestjs'); require.resolve('@smartsoft001/angular'); require.resolve('@smartsoft001/react'); require.resolve('@smartsoft001/react/styles.css'); require.resolve('@smartsoft001/crud-shell-react/styles.css'); console.log('ok')"
+load_stack_packages
 
 step='create a second project for the per-package check'
 per_package_workspace="$(mktemp -d)"
