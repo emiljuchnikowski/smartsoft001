@@ -1,0 +1,30 @@
+{
+  "name": "ddd-messaging",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "packages/shared/ddd-messaging/src",
+  "projectType": "library",
+  "tags": [],
+  "targets": {
+    "build": {
+      "executor": "@nx/js:tsc",
+      "outputs": ["{options.outputPath}"],
+      "options": {
+        "outputPath": "dist/packages/shared/ddd-messaging",
+        "main": "packages/shared/ddd-messaging/src/index.ts",
+        "tsConfig": "packages/shared/ddd-messaging/tsconfig.lib.json",
+        "assets": ["packages/shared/ddd-messaging/*.md"]
+      }
+    },
+    "nx-release-publish": {
+      "options": {
+        "packageRoot": "dist/{projectRoot}"
+      }
+    },
+    "lint": {
+      "options": {
+        "args": ["\"**/*.{ts,tsx,js,jsx}\"", "package.json"],
+        "command": "eslint"
+      }
+    }
+  }
+}

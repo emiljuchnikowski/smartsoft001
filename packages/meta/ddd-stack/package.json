@@ -4,9 +4,13 @@
   "publishConfig": {
     "access": "public"
   },
-  "description": "The domain-driven design building blocks of @smartsoft001 at one version: the aggregate root, domain events and repository ports.",
+  "description": "The domain-driven design building blocks of @smartsoft001 at one version: the aggregate root, domain events and repository ports, and the outbox, inbox and consumer that carry events through a broker.",
   "license": "MIT",
   "dependencies": {
-    "@smartsoft001/ddd-domain": "2.220.0"
+    "@smartsoft001/ddd-domain": "2.220.0",
+    "@smartsoft001/ddd-messaging": "2.220.0",
+    "@smartsoft001/ddd-messaging-kafka": "2.220.0",
+    "@smartsoft001/ddd-messaging-mongo": "2.220.0",
+    "@smartsoft001/ddd-messaging-rabbitmq": "2.220.0"
   }
 }
