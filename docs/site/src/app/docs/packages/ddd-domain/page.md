@@ -31,11 +31,11 @@ Nothing here imports NestJS, so an aggregate, its events and its ports stay plai
 
 ## Usage
 
-An order checks its rule and records that it was paid. The event class is registered under its type by the decorator.
+An order checks its rules, changes its state and only then records that it was paid. `Order.place` creates a new order, and the constructor takes the whole state, which is how a repository rebuilds a stored one. The event class is registered under its type by the decorator.
 
 {% snippet file="node/src/ddd-domain/order-aggregate.example.ts" region="usage" /%}
 
-The spec pays the order and takes the recorded event once: a second `pullDomainEvents()` returns nothing. It also checks that the registry finds `OrderPaidEvent` under `orders.OrderPaid`, and that a payment that is not positive throws `DomainValidationError` and records nothing.
+The spec pays the order and takes the recorded event once: a second `pullDomainEvents()` returns nothing. It also checks that the registry finds `OrderPaidEvent` under `orders.OrderPaid`, and that a second payment and an amount that is not the order total each throw `DomainValidationError`, leave the order as it was and record nothing.
 
 ## API
 
