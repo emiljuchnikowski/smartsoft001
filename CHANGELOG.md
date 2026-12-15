@@ -1,3 +1,13 @@
+## 2.222.0 (2026-12-15)
+
+### 🩹 Fixes
+
+- **shared:** follow-ups of the DDD packages: docs, smoke test, broker inputs, optional peers ([#173](https://github.com/emiljuchnikowski/smartsoft001/pull/173))
+
+### ❤️ Thank You
+
+- Emil Juchnikowski
+
 ## 2.221.0 (2026-12-14)
 
 ### 🚀 Features
