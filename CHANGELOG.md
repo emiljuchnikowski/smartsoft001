@@ -1,3 +1,13 @@
+## 2.223.0 (2026-12-17)
+
+### 🩹 Fixes
+
+- **shared:** dead-letter messages that are not JSON; no install scripts in the release checks ([#175](https://github.com/emiljuchnikowski/smartsoft001/pull/175))
+
+### ❤️ Thank You
+
+- Emil Juchnikowski
+
 ## 2.222.0 (2026-12-15)
 
 ### 🩹 Fixes
