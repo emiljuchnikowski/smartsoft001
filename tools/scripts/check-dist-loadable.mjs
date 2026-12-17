@@ -20,13 +20,14 @@
  * tarball resolves a module that only a sibling declares.
  *
  * Every install skips the install scripts of third-party packages: the release
- * runs this check next to the npm token. An optional peer dependency (the
- * client of a broker) is not installed by default: a package on
- * `NEEDS_OPTIONAL_PEER` may fail only with "Cannot find module" naming its
- * peer, and every other package has to load (`lib/load-verdicts.mjs`). With
- * `--with-optional-peers`, the job of the broker tests installs them, runs the
- * install scripts of those packages alone (the Kafka client builds its native
- * binding there), loads every package in full and every `/testing` entry.
+ * runs this check next to a GitHub token that can write to the repository. An
+ * optional peer dependency (the client of a broker) is not installed by
+ * default: a package on `NEEDS_OPTIONAL_PEER` may fail only with "Cannot find
+ * module" naming its peer, and every other package has to load
+ * (`lib/load-verdicts.mjs`). With `--with-optional-peers`, the job of the
+ * broker tests installs them, runs the install scripts of those packages alone
+ * (the Kafka client builds its native binding there), loads every package in
+ * full and every `/testing` entry.
  *
  * Usage: node tools/scripts/check-dist-loadable.mjs [--with-optional-peers]
  */
@@ -284,7 +285,7 @@ function main() {
         '--no-fund',
         '--silent',
         // No third-party install script: the release runs this check next to
-        // the npm token.
+        // a GitHub token that can write to the repository.
         '--ignore-scripts',
         ...packTarballs(packages, tarballs).values(),
         ...[...peerSpecs.values()].map(({ spec }) => spec),
