@@ -1028,6 +1028,18 @@ function run(command, args, cwd) {
   execFileSync(command, args, { cwd, stdio: 'inherit' });
 }
 
+/**
+ * Without the install scripts of third-party packages, for the reason given in
+ * `verify-starter.mjs`. The lockfile comes out the same either way.
+ */
+export function installStarter(target) {
+  run(
+    'npm',
+    ['install', '--ignore-scripts', '--no-audit', '--no-fund'],
+    target,
+  );
+}
+
 /** `npm view <spec> <field>`, parsed; throws when the registry has no such version. */
 function npmView(spec, field) {
   const output = execFileSync('npm', ['view', spec, field, '--json'], {
@@ -1251,7 +1263,7 @@ export function buildStarter({
 
   if (install) {
     waitForRelease(version, { roots: frameworkDependencies(manifest) });
-    run('npm', ['install', '--no-audit', '--no-fund'], target);
+    installStarter(target);
   }
   if (git) commit(target, version);
 }

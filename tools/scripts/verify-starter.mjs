@@ -38,6 +38,15 @@ function run(command, args, cwd) {
   execFileSync(command, args, { cwd, env: CHILD_ENV, stdio: 'inherit' });
 }
 
+/**
+ * Without the install scripts of third-party packages: the job runs next to a
+ * GitHub token that can write to the repository. The starter's own CI installs
+ * with them, in its own repository.
+ */
+export function installFromLockfile(clone) {
+  run('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund'], clone);
+}
+
 function heading(text) {
   console.log(`\n=== ${text}`);
 }
@@ -62,7 +71,7 @@ function main(argv) {
 
     step = 'install the starter from its lockfile';
     heading(step);
-    run('npm', ['ci', '--no-audit', '--no-fund'], clone);
+    installFromLockfile(clone);
 
     step = 'lint, build and test the starter';
     heading(step);

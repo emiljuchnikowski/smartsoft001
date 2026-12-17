@@ -21,6 +21,7 @@ import { settledWithin } from '../settled-within';
 import { TransactionContext } from '../transaction/transaction.context';
 import {
   IMessageTransport,
+  PermanentTransportError,
   ReceivedMessage,
 } from '../transport/message-transport';
 import { DuplicateMessageError, IInboxStore } from './inbox.store';
@@ -42,8 +43,11 @@ interface ReadMessage {
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** A message on a topic without a mapper whose JSON value is not an object. */
+/** A message on a topic without a mapper that cannot be an event envelope. */
 class UnreadableEnvelopeError extends Error {}
+
+/** A value that is not a JSON object: there is no event in it to lose. */
+class NoEventError extends UnreadableEnvelopeError {}
 
 /**
  * Reads the subscribed topics. For every message it runs each `@OnMessage`
@@ -51,12 +55,15 @@ class UnreadableEnvelopeError extends Error {}
  * entry that makes a repeated delivery a no-op. A handler that keeps
  * failing goes to `<topic>.dlq`, and so does at once a message the mapper
  * of its topic cannot read (header `handler: 'mapper'`) or, on a topic
- * without a mapper, a value that is not an event envelope object (header
- * `handler: 'envelope'`). A message its mapper leaves out is skipped
- * quietly; one no registered type gives a class to is skipped with a
- * warning. Then the message goes on to the `@EventsHandler`
- * handlers and sagas of the EventBus, without a guarantee. The transport
- * takes the message as handled only when this resolves.
+ * without a mapper, a value that is not a JSON object or an envelope of a
+ * registered event without an id (header `handler: 'envelope'`). A message
+ * its mapper leaves out is skipped quietly; a JSON object no registered type
+ * gives a class to is skipped with a warning. Then the message goes on to
+ * the `@EventsHandler` handlers and sagas of the EventBus, without a
+ * guarantee. The transport takes the message as handled only when this
+ * resolves, so a message the dead letter topic does not take comes again and
+ * holds the ones behind it, except a value that is not a JSON object: it
+ * holds no event, so it is skipped once the broker refuses it for good.
  *
  * A broker that is down at start does not stop the service: the start waits
  * for the subscription for `startWaitMs` at most, and the subscription is
@@ -152,16 +159,7 @@ export class MessageConsumer
       read = this.read(message);
     } catch (error) {
       // Reading the same message again cannot succeed, so it is not retried.
-      const reader =
-        error instanceof UnreadableEnvelopeError ? 'envelope' : 'mapper';
-      const reason = error instanceof Error ? error.message : String(error);
-      const id = message.headers['id'] ?? message.key;
-      this.logger.error(
-        reader === 'mapper'
-          ? `The mapper of "${message.topic}" could not read message ${id}: ${reason}; sent to ${message.topic}.dlq`
-          : `Message ${id} on "${message.topic}" is not an event envelope: ${reason}; sent to ${message.topic}.dlq`,
-      );
-      await this.sendToDeadLetter(message, reader, reason, 1);
+      await this.deadLetterUnread(message, error);
       return;
     }
     if (!read) {
@@ -201,22 +199,23 @@ export class MessageConsumer
       );
     }
 
+    // The errors name only the kind of the value: the dead letter carries its
+    // text already, and a long one twice could make it larger than the broker
+    // takes.
     let value: unknown;
     try {
       value = JSON.parse(message.value);
     } catch {
-      return undefined;
+      throw new NoEventError('the value is not JSON');
     }
     if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-      // Only the kind: the dead letter carries the value itself, and a long
-      // one twice could make it larger than the broker takes.
       const kind =
         value === null
           ? 'null'
           : Array.isArray(value)
             ? 'an array'
             : `a ${typeof value}`;
-      throw new UnreadableEnvelopeError(`the value is ${kind}, not an object`);
+      throw new NoEventError(`the value is ${kind}, not an object`);
     }
     const envelope = value as MessageEnvelope;
     const event = deserializeDomainEvent(envelope);
@@ -265,6 +264,44 @@ export class MessageConsumer
         await delay(this.settings.backoffMs(attempt));
       }
     }
+  }
+
+  // Throws when the dead letter topic cannot be written: the transport then
+  // delivers the message again. Only a value without an event is let go when
+  // the broker refuses its dead letter for good, or when it is a dead letter
+  // itself: it must not stop the events behind it.
+  private async deadLetterUnread(
+    message: ReceivedMessage,
+    error: unknown,
+  ): Promise<void> {
+    const reader =
+      error instanceof UnreadableEnvelopeError ? 'envelope' : 'mapper';
+    const reason = error instanceof Error ? error.message : String(error);
+    const id = message.headers['id'] ?? message.key;
+    const line =
+      reader === 'mapper'
+        ? `The mapper of "${message.topic}" could not read message ${id}: ${reason}`
+        : `Message ${id} on "${message.topic}" is not an event envelope: ${reason}`;
+    const noEvent = error instanceof NoEventError;
+
+    if (noEvent && message.topic.endsWith('.dlq')) {
+      this.logger.warn(
+        `${line}; it is a dead letter already, so it is skipped`,
+      );
+      return;
+    }
+
+    try {
+      await this.sendToDeadLetter(message, reader, reason, 1);
+    } catch (refusal) {
+      const skipped = noEvent && refusal instanceof PermanentTransportError;
+      this.logger.error(
+        `${line}; ${message.topic}.dlq did not take it${skipped ? ', so it is skipped' : ''}: ${String(refusal)}`,
+      );
+      if (skipped) return;
+      throw refusal;
+    }
+    this.logger.error(`${line}; sent to ${message.topic}.dlq`);
   }
 
   // Throws when the dead letter topic cannot be written: the transport then

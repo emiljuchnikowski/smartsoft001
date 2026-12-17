@@ -112,8 +112,18 @@ function run(command, args, cwd) {
   execFileSync(command, args, { cwd, env: CHILD_ENV, stdio: 'inherit' });
 }
 
-function install(target) {
-  run('npm', ['install', '--no-audit', '--no-fund'], target);
+/**
+ * Without the install scripts of third-party packages: the release runs this
+ * check next to a GitHub token that can write to the repository, and right
+ * before the packages it built go to npm. The install that
+ * `nx migrate --run-migrations` starts skips them too.
+ */
+export function install(target) {
+  run(
+    'npm',
+    ['install', '--ignore-scripts', '--no-audit', '--no-fund'],
+    target,
+  );
 }
 
 function buildAndTest(target) {

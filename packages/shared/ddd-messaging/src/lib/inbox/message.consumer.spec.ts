@@ -24,6 +24,7 @@ import { TransactionContext } from '../transaction/transaction.context';
 import { InMemoryTransport } from '../transport/in-memory.transport';
 import {
   IMessageTransport,
+  PermanentTransportError,
   ReceivedMessage,
   TransportMessage,
   TransportSubscription,
@@ -159,11 +160,18 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Refuses to write the dead letter topic.
 class NoDeadLetterTransport extends InMemoryTransport {
+  constructor(
+    redeliveryDelayMs: number,
+    private readonly refusal = new Error('dead letter topic down'),
+  ) {
+    super(redeliveryDelayMs);
+  }
+
   override async publish(
     topic: string,
     messages: TransportMessage[],
   ): Promise<void> {
-    if (topic.endsWith('.dlq')) throw new Error('dead letter topic down');
+    if (topic.endsWith('.dlq')) throw this.refusal;
     await super.publish(topic, messages);
   }
 }
@@ -498,6 +506,45 @@ describe('ddd-messaging: MessageConsumer', () => {
     expect(line).not.toContain('attempts');
   });
 
+  it.each([
+    ['plain text', 'not json'],
+    ['a cut-off envelope', '{"id":"m-1","type":"ParcelDelivered"'],
+    ['an empty value', ''],
+  ])(
+    'puts a value that is not JSON (%s) on the dead letter topic as an envelope and reads on',
+    async (_, value) => {
+      await start();
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+
+      await consumer.handle({
+        topic: 'parcels',
+        key: 'p1',
+        value,
+        headers: { id: 'm-1' },
+      });
+      await consumer.handle(
+        messageOf(new ParcelDeliveredEvent('p1', 'van-3'), 'm-2'),
+      );
+
+      // The error does not quote the value, which the dead letter carries.
+      expect(transport.published('parcels.dlq')).toEqual([
+        {
+          key: 'p1',
+          value,
+          headers: {
+            id: 'm-1',
+            handler: 'envelope',
+            error: 'the value is not JSON',
+            attempts: '1',
+          },
+        },
+      ]);
+      expect(
+        moduleRef.get(NotifyRecipientOnParcelDelivered).calls,
+      ).toHaveLength(1);
+    },
+  );
+
   it.each(['null', '42', '"text"', '[]', 'true'])(
     'puts an envelope that is not an object (%s) on the dead letter topic as an envelope',
     async (value) => {
@@ -525,6 +572,105 @@ describe('ddd-messaging: MessageConsumer', () => {
       ]);
     },
   );
+
+  // Such a value must not stop the events behind it on its partition.
+  it.each(['not json', 'null'])(
+    'skips a value that holds no event (%s) when the broker refuses its dead letter for good',
+    async (value) => {
+      await start(
+        new NoDeadLetterTransport(0, new PermanentTransportError('too large')),
+      );
+      const error = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+
+      await consumer.handle({
+        topic: 'parcels',
+        key: 'p1',
+        value,
+        headers: { id: 'm-1' },
+      });
+      await consumer.handle(
+        messageOf(new ParcelDeliveredEvent('p1', 'van-3'), 'm-2'),
+      );
+
+      expect(
+        moduleRef.get(NotifyRecipientOnParcelDelivered).calls,
+      ).toHaveLength(1);
+      expect(error.mock.calls.map(([line]) => String(line))).toEqual([
+        expect.stringMatching(
+          /m-1 on "parcels".*parcels\.dlq did not take it, so it is skipped: .*too large/,
+        ),
+      ]);
+    },
+  );
+
+  it.each<[string, Partial<ReceivedMessage>, Error]>([
+    [
+      'a value that is not JSON while the topic is down',
+      { value: 'not json' },
+      new Error('dead letter topic down'),
+    ],
+    [
+      'an envelope without an id',
+      {
+        value: JSON.stringify({
+          ...serializeDomainEvent(
+            new ParcelDeliveredEvent('p1', 'van-3'),
+            'parcels',
+          ),
+          id: undefined,
+        }),
+      },
+      new PermanentTransportError('not allowed'),
+    ],
+    [
+      'a message its mapper cannot read',
+      { topic: 'billing.downloaded', value: 'not json' },
+      new PermanentTransportError('not allowed'),
+    ],
+  ])(
+    'rejects when the dead letter topic does not take %s, so the transport delivers again',
+    async (_, message, refusal) => {
+      await start(new NoDeadLetterTransport(0, refusal));
+      const error = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+
+      await expect(
+        consumer.handle({
+          topic: 'parcels',
+          key: 'p1',
+          value: '',
+          headers: { id: 'm-1' },
+          ...message,
+        }),
+      ).rejects.toBe(refusal);
+
+      expect(error.mock.calls.map(([line]) => String(line))).toEqual([
+        expect.stringContaining(`.dlq did not take it: ${String(refusal)}`),
+      ]);
+    },
+  );
+
+  it('skips a dead letter that holds no event instead of writing a dead letter of it', async () => {
+    await start();
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+
+    await consumer.handle({
+      topic: 'parcels.dlq',
+      key: 'p1',
+      value: 'not json',
+      headers: { id: 'm-1' },
+    });
+
+    expect(transport.published('parcels.dlq.dlq')).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('it is a dead letter already, so it is skipped'),
+    );
+  });
 
   it('names only the kind of a value that is not an object, however long it is', async () => {
     await start();
