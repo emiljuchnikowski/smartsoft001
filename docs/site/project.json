@@ -124,6 +124,8 @@
         "{workspaceRoot}/docs/examples/app/**/*",
         "{workspaceRoot}/jest.preset.js",
         "{workspaceRoot}/nx.json",
+        "{workspaceRoot}/package.json",
+        "{workspaceRoot}/package-lock.json",
         "{workspaceRoot}/.github/workflows/pull-request.yml",
         "{workspaceRoot}/.github/workflows/publish.yml"
       ],
