@@ -85,6 +85,55 @@ describe('install scripts: the Kafka client builds its binding only in the broke
 });
 
 /**
+ * The Nx Cloud agents install with a plain `npm ci`, which runs every install
+ * script that the root manifest does not deny. (npm reads allowScripts since
+ * 11.17, and the Node.js of .nvmrc brings a later one.) Lint, test and build
+ * need none of them: the native binaries they load are optional dependencies.
+ * The launch template of the agents still runs `npx cypress install` itself.
+ */
+describe('install scripts: npm ci runs none of a dependency on the Nx Cloud agents', () => {
+  /** The exceptions: the name of a package and the reason. */
+  const ALLOWED = new Map();
+
+  it('should deny every package of the lockfile that has an install script', () => {
+    const readJson = (file) =>
+      JSON.parse(fs.readFileSync(path.join(repoRoot, file), 'utf8'));
+    const { allowScripts = {} } = readJson('package.json');
+    const dependencies = Object.entries(
+      readJson('package-lock.json').packages,
+    ).filter(([location]) => location.includes('node_modules/'));
+
+    // Without the marks the check below would pass whatever the manifest denies.
+    assert.ok(
+      dependencies.some(([, { hasInstallScript }]) => hasInstallScript),
+      'the lockfile no longer marks the packages with an install script',
+    );
+
+    const undecided = dependencies
+      // npm also builds a package that has a binding.gyp and no script, and the
+      // lockfile need not mark it.
+      .filter(
+        ([location, { hasInstallScript }]) =>
+          hasInstallScript ||
+          fs.existsSync(path.join(repoRoot, location, 'binding.gyp')),
+      )
+      // npm matches a denial with the name in the registry URL. A package
+      // without one, for example a bundled package, cannot be denied by name.
+      .map(
+        ([location, { resolved }]) =>
+          /^https?:\/\/[^/]+\/(.+)\/-\//.exec(resolved)?.[1] ?? location,
+      )
+      .filter((name) => allowScripts[name] !== false && !ALLOWED.get(name));
+
+    assert.deepEqual(
+      undecided,
+      [],
+      'set them to false in allowScripts of the root package.json, or add them to ALLOWED with the reason',
+    );
+  });
+});
+
+/**
  * The scripts of the Publish workflow that install an application resolve
  * third-party versions nobody has reviewed, next to a GitHub token that can
  * write to this repository; the example application is installed right before
