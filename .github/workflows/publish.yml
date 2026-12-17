@@ -15,6 +15,14 @@ jobs:
   main:
     if: github.repository_owner == 'emiljuchnikowski'
     runs-on: ubuntu-24.04
+    # The one place that writes to the shared Nx Cloud remote cache: a
+    # read-write CI access token, kept as a repository secret and passed only
+    # to this job, which runs on pushes to main. It takes precedence over the
+    # read-only token in nx.json, which pull requests and local runs use.
+    # It is set on the job, not on a step, because the first Nx command of the
+    # run (start-ci-run) fixes the token's scope for the whole CI run.
+    env:
+      NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_ACCESS_TOKEN }}
     outputs:
       version: ${{ steps.package.outputs.version }}
     steps:
