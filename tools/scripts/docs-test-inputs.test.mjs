@@ -47,6 +47,8 @@ describe('docs:test: the files its tests read are inputs of the target', () => {
     ['tools/scripts/**/*.mjs', 'the scripts, their lib modules and the tests'],
     ['docs/examples/install/install.sh', 'install-smoke.test.mjs sources it'],
     ['docs/**/jest.config.ts', 'jest-env-inputs.test.mjs reads them'],
+    ['package.json', 'install-scripts.test.mjs reads allowScripts'],
+    ['package-lock.json', 'install-scripts.test.mjs reads the packages'],
   ]) {
     it(`should hash ${pattern} (${reason})`, () => {
       const files = fs.globSync(pattern, { cwd: repoRoot, ...notNodeModules });

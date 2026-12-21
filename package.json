@@ -182,6 +182,16 @@
     "includedScripts": []
   },
   "allowScripts": {
-    "@confluentinc/kafka-javascript": false
+    "@confluentinc/kafka-javascript": false,
+    "@parcel/watcher": false,
+    "@scarf/scarf": false,
+    "@swc/core": false,
+    "cypress": false,
+    "esbuild": false,
+    "fsevents": false,
+    "lmdb": false,
+    "msgpackr-extract": false,
+    "nx": false,
+    "pnpm": false
   }
 }

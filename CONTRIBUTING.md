@@ -102,6 +102,17 @@ The specs of `@smartsoft001/ddd-messaging-kafka` and `@smartsoft001/ddd-messagin
 
 ---
 
+## 🌲 End-to-end tests of the CRUD shell
+
+The Cypress tests in `packages/crud/shell/angular-e2e` need the Cypress binary. With npm 11.17 and later, `npm install` and `npm ci` do not download it, because the root `package.json` denies the install scripts of all dependencies in `allowScripts`. Download it once for each version of Cypress, then run the tests:
+
+```bash
+npx cypress install
+npx nx e2e crud-shell-angular-e2e
+```
+
+---
+
 ## 📜 Pull Request Guidelines
 
 - Ensure your changes are backward-compatible.
