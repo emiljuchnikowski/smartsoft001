@@ -13,23 +13,70 @@ import { DomainValidationError } from '@smartsoft001/domain-core';
 @DomainEvent('orders.OrderPaid')
 export class OrderPaidEvent implements IDomainEvent {
   readonly name = 'orders.OrderPaid';
+  readonly occurredAt = new Date();
 
   constructor(
     readonly aggregateId: string,
     readonly amount: number,
-    readonly occurredAt: Date,
   ) {}
 }
 
+export type OrderStatus = 'placed' | 'paid';
+
 /** An order that checks its own rules and records what happened. */
 export class Order extends AggregateRoot {
-  /** Rejects an amount that is not positive, otherwise records the payment. */
+  readonly total: number;
+  private _status: OrderStatus;
+
+  /**
+   * Rebuilds an order from its whole state, as a repository does. No field is
+   * optional, so a field the repository forgets does not compile.
+   */
+  constructor(state: {
+    id: string;
+    total: number;
+    status: OrderStatus;
+    version: number;
+  }) {
+    super(state.id, state.version);
+
+    this.total = state.total;
+    this._status = state.status;
+  }
+
+  /** Places a new order, which waits for its payment. */
+  static place(data: { id: string; total: number }): Order {
+    return new Order({
+      id: data.id,
+      total: data.total,
+      status: 'placed',
+      version: 0,
+    });
+  }
+
+  get status(): OrderStatus {
+    return this._status;
+  }
+
+  /**
+   * Marks the order as paid and records the payment. Every rule is checked
+   * before the state changes, so a refused payment leaves the order as it was.
+   */
   pay(amount: number): void {
-    if (amount <= 0) {
-      throw new DomainValidationError('Amount has to be greater than zero');
+    if (this._status !== 'placed') {
+      throw new DomainValidationError(
+        `Order cannot be paid when it is ${this._status}`,
+      );
     }
 
-    this.record(new OrderPaidEvent(this.id, amount, new Date()));
+    if (amount !== this.total) {
+      throw new DomainValidationError(
+        `Paid amount ${amount} differs from the order total ${this.total}`,
+      );
+    }
+
+    this._status = 'paid';
+    this.record(new OrderPaidEvent(this.id, amount));
   }
 }
 // #endregion
