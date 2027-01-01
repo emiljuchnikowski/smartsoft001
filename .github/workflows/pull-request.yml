@@ -8,6 +8,9 @@ on:
 # never have access to secrets or a write-scoped token. GitHub already enforces
 # a read-only GITHUB_TOKEN and withholds secrets for fork PRs; we mirror that
 # with least-privilege permissions here.
+# The Nx Cloud token in nx.json is read-only for the same reason: this stage
+# reads the shared remote cache, and Nx Cloud keeps what it writes in a cache
+# scoped to the branch. Only the Publish workflow holds a write token.
 jobs:
   main:
     runs-on: ubuntu-24.04
